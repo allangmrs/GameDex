@@ -54,3 +54,29 @@ export async function register(req: Request, res: Response) {
     throw error;
   }
 }
+
+const loginSchema = z.object({
+  username: z.string().trim().min(1, "Informe o nome de usuário."),
+  password: z.string().min(1, "Informe a senha."),
+});
+
+export async function login(req: Request, res: Response) {
+  const result = loginSchema.safeParse(req.body);
+
+  if (!result.success) {
+    return res.status(400).json({
+      mensagem: "Informe o nome de usuário e a senha.",
+    });
+  }
+
+  const user = await authService.authenticate(result.data);
+
+  if (!user) {
+    return res.status(401).json({
+      mensagem: "Usuário ou senha inválidos.",
+    });
+  }
+
+  const token = authService.issueAccessToken(user.id);
+  return res.status(200).json({ user, token });
+}

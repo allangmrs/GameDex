@@ -15,3 +15,11 @@ Com campos inválidos, a API responde `400`. Por exemplo, para uma confirmação
 ```
 
 A interface pode usar a primeira mensagem de cada campo e mostrar erros gerais junto ao formulário. Nesta etapa, dados válidos recebem `501` enquanto a persistência está em desenvolvimento.
+
+## Login
+
+`POST /auth/login` responde `401 Unauthorized` quando o usuário não existe ou a senha está incorreta.
+
+```json
+{"mensagem":"Usuário ou senha inválidos."}
+```
