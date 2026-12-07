@@ -3,7 +3,12 @@
 `POST /auth/register` recebe JSON com o cabeçalho `Content-Type: application/json`.
 
 ```json
-{"username":"user","email":"user@example.com","password":"abcd1234","confirmPassword":"abcd1234"}
+{
+  "username": "user",
+  "email": "user@example.com",
+  "password": "abcd1234",
+  "confirmPassword": "abcd1234"
+}
 ```
 
 Todos os campos são obrigatórios. A API valida o formato do e-mail e exige pelo menos quatro caracteres na senha e na confirmação. Os dois valores devem coincidir.
@@ -11,7 +16,11 @@ Todos os campos são obrigatórios. A API valida o formato do e-mail e exige pel
 Com campos inválidos, a API responde `400`. Por exemplo, para uma confirmação diferente da senha:
 
 ```json
-{"mensagem":"Confira os dados do cadastro.","erros":{"confirmPassword":["A confirmação precisa ser igual à senha."]},"errosGerais":[]}
+{
+  "mensagem": "Confira os dados do cadastro.",
+  "erros": { "confirmPassword": ["A confirmação precisa ser igual à senha."] },
+  "errosGerais": []
+}
 ```
 
 A interface pode usar a primeira mensagem de cada campo e mostrar erros gerais junto ao formulário. Nesta etapa, dados válidos recebem `501` enquanto a persistência está em desenvolvimento.
@@ -21,5 +30,61 @@ A interface pode usar a primeira mensagem de cada campo e mostrar erros gerais j
 `POST /auth/login` responde `401 Unauthorized` quando o usuário não existe ou a senha está incorreta.
 
 ```json
-{"mensagem":"Usuário ou senha inválidos."}
+{ "mensagem": "Usuário ou senha inválidos." }
 ```
+
+## POST /library
+
+Adiciona à biblioteca do usuário autenticado um jogo que já existe no catálogo.
+
+Envie os cabeçalhos `Authorization: Bearer <token>` e `Content-Type: application/json`.
+
+### Requisição
+
+```json
+{
+  "gameId": 1,
+  "platform": "SWITCH",
+  "status": "PLAYING"
+}
+```
+
+`gameId` deve ser um inteiro positivo. `platform` é obrigatória e será armazenada em maiúsculas, sem espaços nas pontas. `status` é opcional e aceita `NEVER_PLAYED`, `BACKLOG`, `PLAYING`, `COMPLETED` ou `COMPLETED_100_PERCENT`. O padrão é `NEVER_PLAYED`.
+
+### Resposta — 201 Created
+
+```json
+{
+  "id": 12,
+  "gameId": 1,
+  "platform": "SWITCH",
+  "status": "PLAYING"
+}
+```
+
+| Status             | Quando ocorre                                                                   |
+| ------------------ | ------------------------------------------------------------------------------- |
+| `400 Bad Request`  | O corpo da requisição contém campos obrigatórios ausentes ou valores inválidos. |
+| `401 Unauthorized` | O token está ausente, é inválido ou expirou.                                    |
+| `404 Not Found`    | O jogo informado não existe no catálogo.                                        |
+| `409 Conflict`     | O usuário já tem esse jogo na mesma plataforma.                                 |
+
+## GET /library
+
+Lista as entradas do usuário autenticado. Envie `Authorization: Bearer <token>`.
+
+Em caso de sucesso, retorna `200 OK` com uma lista. Se a conta não tiver entradas, retorna `[]`.
+
+```json
+[
+  {
+    "id": 1,
+    "gameId": 1,
+    "platform": "SWITCH",
+    "status": "PLAYING",
+    "game": { "title": "Hades" }
+  }
+]
+```
+
+Retorna `401 Unauthorized` se o token estiver ausente, for inválido ou estiver expirado.

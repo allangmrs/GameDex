@@ -30,3 +30,19 @@ export async function addEntry(userId: number, input: AddEntryInput) {
     },
   });
 }
+
+export async function listEntries(userId: number) {
+  return prisma.libraryEntry.findMany({
+    where: { userId },
+    orderBy: { id: "asc" },
+    select: {
+      id: true,
+      gameId: true,
+      platform: true,
+      status: true,
+      game: {
+        select: { title: true },
+      },
+    },
+  });
+}

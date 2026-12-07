@@ -43,3 +43,8 @@ export async function addEntry(req: Request, res: Response) {
     throw error;
   }
 }
+
+export async function listEntries(_req: Request, res: Response) {
+  const entries = await libraryService.listEntries(res.locals.userId);
+  return res.status(200).json(entries);
+}
