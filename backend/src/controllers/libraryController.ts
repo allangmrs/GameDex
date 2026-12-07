@@ -1,0 +1,45 @@
+import type { Request, Response } from "express";
+import { z } from "zod";
+import { Prisma } from "../generated/prisma/client.ts";
+import { LibraryStatus } from "../generated/prisma/enums.ts";
+import * as libraryService from "../services/libraryService.ts";
+
+const addEntrySchema = z.object({
+  gameId: z.int().positive().max(2_147_483_647),
+  platform: z.string().trim().min(1),
+  status: z.enum(LibraryStatus).optional(),
+});
+
+export async function addEntry(req: Request, res: Response) {
+  const result = addEntrySchema.safeParse(req.body);
+
+  if (!result.success) {
+    return res.status(400).json({
+      mensagem: "Confira os dados da entrada.",
+      erros: z.flattenError(result.error).fieldErrors,
+    });
+  }
+
+  const userId = res.locals.userId;
+
+  try {
+    const entry = await libraryService.addEntry(userId, result.data);
+
+    if (!entry) {
+      return res.status(404).json({ mensagem: "Jogo não encontrado." });
+    }
+
+    return res.status(201).json(entry);
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
+      return res.status(409).json({
+        mensagem: "Este jogo já está na sua biblioteca nessa plataforma.",
+      });
+    }
+
+    throw error;
+  }
+}
