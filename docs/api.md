@@ -48,7 +48,7 @@ Envie `Content-Type: application/json` e o corpo:
 
 ## POST /library
 
-Adiciona à biblioteca do usuário autenticado um jogo que já existe no catálogo.
+Adiciona à biblioteca do usuário autenticado um jogo do catálogo local. Para adicionar um resultado da busca externa, veja [POST /library com jogos da IGDB](#post-library-com-jogos-da-igdb).
 
 Envie os cabeçalhos `Authorization: Bearer <token>` e `Content-Type: application/json`.
 
@@ -199,7 +199,7 @@ Exemplo ilustrativo de `200 OK`:
 
 Os erros seguem `{ "mensagem": "..." }`. Defina `IGDB_CLIENT_ID` e `IGDB_CLIENT_SECRET` no `backend/.env` e reinicie o backend após configurá-la. As telas que exibem dados da IGDB incluem um [link para a fonte](https://www.igdb.com/). Quando `coverUrl` for `null`, o front usa a capa padrão.
 
-### POST /library (extensão planejada)
+### POST /library com jogos da IGDB
 
 O cadastro usa a mesma rota para as duas origens. Envie `Content-Type: application/json` e exatamente um identificador inteiro positivo.
 

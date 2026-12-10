@@ -40,12 +40,10 @@ async function getAccessToken(clientId: string, clientSecret: string) {
   return cachedToken.value;
 }
 
-export async function searchIgdbGames(search: string) {
+async function queryIgdbGames(query: string) {
   const clientId = process.env.IGDB_CLIENT_ID?.trim();
   const clientSecret = process.env.IGDB_CLIENT_SECRET?.trim();
   if (!clientId || !clientSecret) return null;
-
-  const searchLiteral = JSON.stringify(search);
 
   try {
     const token = await getAccessToken(clientId, clientSecret);
@@ -58,16 +56,17 @@ export async function searchIgdbGames(search: string) {
         Authorization: `Bearer ${token}`,
         "Content-Type": "text/plain",
       },
-      body: `search ${searchLiteral}; fields name, cover.image_id; limit ${resultLimit};`,
+      body: query,
       signal: AbortSignal.timeout(requestTimeout),
     });
+
     if (response.status === 401 && cachedToken?.value === token) {
       cachedToken = undefined;
     }
     if (!response.ok) return null;
 
     const games = gamesSchema.parse(await response.json());
-    return games.slice(0, resultLimit).map((game) => ({
+    return games.map((game) => ({
       igdbId: game.id,
       title: game.name,
       coverUrl: game.cover
@@ -77,4 +76,30 @@ export async function searchIgdbGames(search: string) {
   } catch {
     return null;
   }
+}
+
+export async function searchIgdbGames(search: string) {
+  const searchLiteral = JSON.stringify(search);
+  const games = await queryIgdbGames(
+    `search ${searchLiteral}; fields name, cover.image_id; limit ${resultLimit};`,
+  );
+
+  return games === null ? null : games.slice(0, resultLimit);
+}
+
+export async function getIgdbGameById(igdbId: number) {
+  if (!Number.isSafeInteger(igdbId) || igdbId < 1 || igdbId > 2_147_483_647) {
+    throw new RangeError("O ID da IGDB deve ser um inteiro positivo de 32 bits.");
+  }
+
+  const games = await queryIgdbGames(
+    `fields name, cover.image_id; where id = ${igdbId}; limit 1;`,
+  );
+
+  if (games === null) return { status: "unavailable" } as const;
+
+  const game = games[0];
+  if (!game) return { status: "not_found" } as const;
+
+  return { status: "found", game } as const;
 }
