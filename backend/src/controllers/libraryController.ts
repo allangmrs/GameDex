@@ -48,3 +48,35 @@ export async function listEntries(_req: Request, res: Response) {
   const entries = await libraryService.listEntries(res.locals.userId);
   return res.status(200).json(entries);
 }
+
+const entryIdSchema = z.string()
+  .regex(/^[1-9]\d*$/)
+  .transform(Number)
+  .pipe(z.int().positive().max(2_147_483_647));
+
+const updateEntryStatusSchema = z.object({
+  status: z.enum(LibraryStatus),
+});
+
+export async function updateEntryStatus(req: Request, res: Response) {
+  const id = entryIdSchema.safeParse(req.params.id);
+  const body = updateEntryStatusSchema.safeParse(req.body);
+
+  if (!id.success || !body.success) {
+    return res.status(400).json({
+      mensagem: "Informe um ID de entrada e um status válidos.",
+    });
+  }
+
+  const updated = await libraryService.updateEntryStatus(
+    res.locals.userId,
+    id.data,
+    body.data.status,
+  );
+
+  if (!updated) {
+    return res.status(404).json({ mensagem: "Entrada não encontrada." });
+  }
+
+  return res.status(204).end();
+}

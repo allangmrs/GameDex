@@ -1,7 +1,7 @@
 import express from "express";
 import authRoutes from "./routes/authRoutes.ts";
 import { requireAuth } from "./middlewares/requireAuth.ts";
-import { addEntry, listEntries } from "./controllers/libraryController.ts";
+import { addEntry, listEntries, updateEntryStatus } from "./controllers/libraryController.ts";
 
 
 const app = express();
@@ -18,6 +18,8 @@ app.get("/teste", (_req, res) => {
 app.get("/library", requireAuth, listEntries);
 
 app.post("/library", requireAuth, addEntry);
+
+app.patch("/library/:id", requireAuth, updateEntryStatus);
 
 app.listen(port, () => {
   console.log(`Servidor rodando em http://localhost:${port}`);

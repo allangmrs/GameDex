@@ -46,3 +46,16 @@ export async function listEntries(userId: number) {
     },
   });
 }
+
+export async function updateEntryStatus(
+  userId: number,
+  entryId: number,
+  status: LibraryStatus,
+) {
+  const { count } = await prisma.libraryEntry.updateMany({
+    where: { id: entryId, userId },
+    data: { status },
+  });
+
+  return count === 1;
+}

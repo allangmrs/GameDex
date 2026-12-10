@@ -88,3 +88,24 @@ Em caso de sucesso, retorna `200 OK` com uma lista. Se a conta não tiver entrad
 ```
 
 Retorna `401 Unauthorized` se o token estiver ausente, for inválido ou estiver expirado.
+
+## PATCH /library/:id
+
+Atualiza o status de uma entrada da biblioteca do usuário autenticado. O `:id` é o `id` da entrada retornado por `GET /library` e deve ser um inteiro positivo.
+
+Envie `Authorization: Bearer <token>` e `Content-Type: application/json`.
+
+### Requisição
+
+```json
+{"status":"COMPLETED"}
+```
+
+O campo `status` é obrigatório. Os valores aceitos são `NEVER_PLAYED`, `BACKLOG`, `PLAYING`, `COMPLETED` e `COMPLETED_100_PERCENT`.
+
+| Status | Quando ocorre |
+| --- | --- |
+| `204 No Content` | O status foi atualizado. A resposta vem sem corpo. |
+| `400 Bad Request` | O ID ou o status é inválido, ou o status está ausente. |
+| `401 Unauthorized` | O token está ausente, é inválido ou expirou. |
+| `404 Not Found` | A entrada não existe ou pertence a outra conta. |
