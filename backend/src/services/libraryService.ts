@@ -54,6 +54,10 @@ export async function listEntries(userId: number) {
       id: true,
       gameId: true,
       platform: true,
+      platformId: true,
+      chosenPlatform: {
+        select: { name: true },
+      },
       status: true,
       game: {
         select: { title: true, coverUrl: true },

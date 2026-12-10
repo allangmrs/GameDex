@@ -95,11 +95,15 @@ Em caso de sucesso, retorna `200 OK` com uma lista. Se a conta não tiver entrad
     "id": 1,
     "gameId": 1,
     "platform": "SWITCH",
+    "platformId": 2,
+    "chosenPlatform": { "name": "Nintendo Switch" },
     "status": "PLAYING",
-    "game": { "title": "Hades" }
+    "game": { "title": "Hades", "coverUrl": null }
   }
 ]
 ```
+
+Use `platformId` para identificar a opção e `chosenPlatform.name` para exibir o nome. Em entradas antigas sem vínculo, `platformId` e `chosenPlatform` são `null`; nesse caso, a interface pode exibir o código legado em `platform`.
 
 Retorna `401 Unauthorized` se o token estiver ausente, for inválido ou estiver expirado.
 
@@ -240,7 +244,7 @@ Exemplo de erro de identificador:
 
 No PostgreSQL, `Game` ganha `igdbId` opcional e único e `coverUrl` opcional. A restrição permite reutilizar o mesmo jogo sob inclusões simultâneas. Jogos manuais continuam válidos e títulos iguais podem pertencer a jogos diferentes.
 
-### GET /library (extensão planejada)
+### GET /library com capas da IGDB
 
 A resposta `200 OK` permanece uma lista. Cada objeto `game` passa a incluir `coverUrl`.
 
@@ -250,6 +254,8 @@ A resposta `200 OK` permanece uma lista. Cada objeto `game` passa a incluir `cov
     "id": 4,
     "gameId": 7,
     "platform": "SWITCH",
+    "platformId": 2,
+    "chosenPlatform": { "name": "Nintendo Switch" },
     "status": "PLAYING",
     "game": { "title": "Celeste", "coverUrl": "https://images.igdb.com/igdb/image/upload/t_cover_big/cob9dh.jpg" }
   }
@@ -260,7 +266,7 @@ O front usa a capa padrão quando recebe `null`. Quando há uma URL, ela é recu
 
 ### Teste de aceite
 
-1. Buscar *Celeste* na IGDB pela interface e adicionar o resultado no Switch e na Steam.
+1. Buscar *Celeste* na IGDB pela interface e adicionar o resultado no Nintendo Switch e no PC.
 2. Conferir que as entradas têm IDs diferentes e compartilham o mesmo `gameId`.
 3. Repetir a inclusão no Switch e confirmar a resposta `409`.
 4. Recarregar a biblioteca e conferir o título e a capa, quando disponível.
