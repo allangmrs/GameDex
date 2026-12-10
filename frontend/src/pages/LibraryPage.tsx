@@ -54,12 +54,12 @@ export function LibraryPage() {
   }
 
   if (!session || access === 'checking') {
-    return <main className="panel auth-panel"><p role="status">Verificando acesso…</p></main>
+    return <main className="panel library-panel"><p role="status">Verificando acesso…</p></main>
   }
 
   if (access === 'unavailable') {
     return (
-      <main className="panel auth-panel">
+      <main className="panel library-panel">
         <p className="notice error" role="alert">Não foi possível verificar a sessão. Tente novamente.</p>
         <div className="actions">
           <button type="button" onClick={() => {
