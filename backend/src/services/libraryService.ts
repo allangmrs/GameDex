@@ -59,3 +59,11 @@ export async function updateEntryStatus(
 
   return count === 1;
 }
+
+export async function deleteEntry(userId: number, entryId: number) {
+  const { count } = await prisma.libraryEntry.deleteMany({
+    where: { id: entryId, userId },
+  });
+
+  return count === 1;
+}

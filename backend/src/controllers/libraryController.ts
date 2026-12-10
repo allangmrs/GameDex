@@ -80,3 +80,19 @@ export async function updateEntryStatus(req: Request, res: Response) {
 
   return res.status(204).end();
 }
+
+export async function deleteEntry(req: Request, res: Response) {
+  const id = entryIdSchema.safeParse(req.params.id);
+
+  if (!id.success) {
+    return res.status(400).json({ mensagem: "Informe um ID de entrada válido." });
+  }
+
+  const deleted = await libraryService.deleteEntry(res.locals.userId, id.data);
+
+  if (!deleted) {
+    return res.status(404).json({ mensagem: "Entrada não encontrada." });
+  }
+
+  return res.status(204).end();
+}

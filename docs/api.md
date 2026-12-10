@@ -109,3 +109,14 @@ O campo `status` é obrigatório. Os valores aceitos são `NEVER_PLAYED`, `BACKL
 | `400 Bad Request` | O ID ou o status é inválido, ou o status está ausente. |
 | `401 Unauthorized` | O token está ausente, é inválido ou expirou. |
 | `404 Not Found` | A entrada não existe ou pertence a outra conta. |
+
+## DELETE /library/:id
+
+Remove uma entrada da biblioteca do usuário autenticado. Use o `id` da entrada retornado por `GET /library` e envie `Authorization: Bearer <token>`. A requisição usa apenas o ID na URL.
+
+| Status | Quando ocorre |
+| --- | --- |
+| `204 No Content` | A entrada foi removida. A resposta vem sem corpo. |
+| `400 Bad Request` | O ID é inválido. |
+| `401 Unauthorized` | O token está ausente, é inválido ou expirou. |
+| `404 Not Found` | A entrada não existe ou pertence a outra conta. |
