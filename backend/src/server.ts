@@ -7,7 +7,7 @@ import {
   listEntries,
   updateEntryStatus,
 } from "./controllers/libraryController.ts";
-import { createGame, searchGames } from "./controllers/gameController.ts";
+import { createGame, searchExternalGames, searchGames } from "./controllers/gameController.ts";
 
 const app = express();
 const port = 3000;
@@ -30,6 +30,7 @@ app.delete("/library/:id", requireAuth, deleteEntry);
 
 app.post("/games", requireAuth, createGame);
 app.get("/games", requireAuth, searchGames);
+app.get("/games/igdb", requireAuth, searchExternalGames);
 
 app.listen(port, () => {
   console.log(`Servidor rodando em http://localhost:${port}`);

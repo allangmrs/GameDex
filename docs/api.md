@@ -173,3 +173,93 @@ A resposta é `200 OK` com até 20 jogos ordenados por título. Se nenhum jogo c
 | --- | --- |
 | `400 Bad Request` | O parâmetro `search` está ausente, é inválido ou fica fora do limite de 1 a 100 caracteres. |
 | `401 Unauthorized` | O token está ausente, é inválido ou expirou. |
+
+## Entrega 3 — Integração com a IGDB
+
+O React chama as rotas com o prefixo `/api` pelo proxy do Vite. Os caminhos abaixo são os do Express. Todas exigem `Authorization: Bearer <token>`.
+
+### GET /games/igdb?search=celeste
+
+Busca jogos na IGDB sem gravar no catálogo local. Envie um único parâmetro `search` com 1 a 100 caracteres após remover os espaços nas pontas. A resposta contém até 20 resultados na ordem da IGDB.
+
+Exemplo ilustrativo de `200 OK`:
+
+```json
+[
+  { "igdbId": 26226, "title": "Celeste", "coverUrl": "https://images.igdb.com/igdb/image/upload/t_cover_big/cob9dh.jpg" }
+]
+```
+
+| Status | Quando ocorre |
+| --- | --- |
+| `200 OK` com `[]` | Nenhum resultado. O front mantém disponível o cadastro manual. |
+| `400 Bad Request` | O termo está ausente ou é inválido. |
+| `401 Unauthorized` | O token está ausente, é inválido ou expirou. |
+| `503 Service Unavailable` | A busca externa está indisponível. O front pode oferecer uma nova tentativa. |
+
+Os erros seguem `{ "mensagem": "..." }`. Defina `IGDB_CLIENT_ID` e `IGDB_CLIENT_SECRET` no `backend/.env` e reinicie o backend após configurá-la. As telas que exibem dados da IGDB incluem um [link para a fonte](https://www.igdb.com/). Quando `coverUrl` for `null`, o front usa a capa padrão.
+
+### POST /library (extensão planejada)
+
+O cadastro usa a mesma rota para as duas origens. Envie `Content-Type: application/json` e exatamente um identificador inteiro positivo.
+
+| Origem | Exemplo de corpo |
+| --- | --- |
+| Catálogo local | `{"gameId":2,"platform":"SWITCH","status":"PLAYING"}` |
+| Resultado da IGDB | `{"igdbId":26226,"platform":"SWITCH","status":"PLAYING"}` |
+
+`platform` continua obrigatória e `status` continua opcional, com padrão `NEVER_PLAYED`. Quando recebe `igdbId`, o servidor reutiliza o jogo do catálogo local se já foi salvo. Na primeira inclusão, consulta a IGDB para obter o título e a capa, quando disponível.
+
+A resposta `201 Created` mantém o formato atual:
+
+```json
+{ "id": 4, "gameId": 7, "platform": "SWITCH", "status": "PLAYING" }
+```
+
+`id` identifica a entrada usada para edição e remoção. `gameId` identifica o jogo no PostgreSQL. `igdbId` identifica o jogo na IGDB. Adicionar o mesmo jogo em outra plataforma gera outro `id` e reutiliza o `gameId`.
+
+| Status | Quando ocorre |
+| --- | --- |
+| `400 Bad Request` | Campos inválidos. Se ambos os IDs forem enviados ou ambos estiverem ausentes, a orientação aparece em `erros.identificador`. |
+| `401 Unauthorized` | O token está ausente, é inválido ou expirou. |
+| `404 Not Found` | O `gameId` não existe ou a IGDB confirmou que o `igdbId` não existe. |
+| `409 Conflict` | A conta já tem o jogo na plataforma escolhida. |
+| `503 Service Unavailable` | O servidor precisou consultar a IGDB para salvar e a consulta falhou. |
+
+Exemplo de erro de identificador:
+
+```json
+{
+  "mensagem": "Confira os dados da entrada.",
+  "erros": {
+    "identificador": ["Envie exatamente um identificador: gameId ou igdbId."]
+  }
+}
+```
+
+No PostgreSQL, `Game` ganha `igdbId` opcional e único e `coverUrl` opcional. A restrição permite reutilizar o mesmo jogo sob inclusões simultâneas. Jogos manuais continuam válidos e títulos iguais podem pertencer a jogos diferentes.
+
+### GET /library (extensão planejada)
+
+A resposta `200 OK` permanece uma lista. Cada objeto `game` passa a incluir `coverUrl`.
+
+```json
+[
+  {
+    "id": 4,
+    "gameId": 7,
+    "platform": "SWITCH",
+    "status": "PLAYING",
+    "game": { "title": "Celeste", "coverUrl": "https://images.igdb.com/igdb/image/upload/t_cover_big/cob9dh.jpg" }
+  }
+]
+```
+
+O front usa a capa padrão quando recebe `null`. Quando há uma URL, ela é recuperada do banco ao recarregar a página.
+
+### Teste de aceite
+
+1. Buscar *Celeste* na IGDB pela interface e adicionar o resultado no Switch e na Steam.
+2. Conferir que as entradas têm IDs diferentes e compartilham o mesmo `gameId`.
+3. Repetir a inclusão no Switch e confirmar a resposta `409`.
+4. Recarregar a biblioteca e conferir o título e a capa, quando disponível.

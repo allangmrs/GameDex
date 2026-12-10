@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import { z } from "zod";
 import * as gameService from "../services/gameService.ts";
+import { searchIgdbGames } from "../services/igdbService.ts";
 
 const createGameSchema = z.object({
   title: z.string().trim().min(1),
@@ -29,5 +30,23 @@ export async function searchGames(req: Request, res: Response) {
   }
 
   const games = await gameService.searchGames(result.data);
+  return res.status(200).json(games);
+}
+
+export async function searchExternalGames(req: Request, res: Response) {
+  const result = searchSchema.safeParse(req.query.search);
+  if (!result.success) {
+    return res.status(400).json({
+      mensagem: "Informe um termo de busca com 1 a 100 caracteres.",
+    });
+  }
+
+  const games = await searchIgdbGames(result.data);
+  if (games === null) {
+    return res.status(503).json({
+      mensagem: "A busca na IGDB está indisponível. Tente novamente mais tarde.",
+    });
+  }
+
   return res.status(200).json(games);
 }

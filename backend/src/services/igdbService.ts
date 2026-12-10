@@ -1,0 +1,80 @@
+import { z } from "zod";
+
+const resultLimit = 20;
+const requestTimeout = 5000;
+const tokenSchema = z.object({
+  access_token: z.string().min(1),
+  expires_in: z.int().positive(),
+});
+const gamesSchema = z.array(
+  z.object({
+    id: z.int().positive().max(2_147_483_647),
+    name: z.string().trim().min(1),
+    cover: z.object({ image_id: z.string().regex(/^[a-z0-9]+$/i) }).nullish(),
+  }),
+);
+
+let cachedToken: { value: string; expiresAt: number } | undefined;
+
+async function getAccessToken(clientId: string, clientSecret: string) {
+  if (cachedToken && Date.now() < cachedToken.expiresAt) {
+    return cachedToken.value;
+  }
+
+  const response = await fetch("https://id.twitch.tv/oauth2/token", {
+    method: "POST",
+    body: new URLSearchParams({
+      client_id: clientId,
+      client_secret: clientSecret,
+      grant_type: "client_credentials",
+    }),
+    signal: AbortSignal.timeout(requestTimeout),
+  });
+  if (!response.ok) return null;
+
+  const token = tokenSchema.parse(await response.json());
+  cachedToken = {
+    value: token.access_token,
+    expiresAt: Date.now() + (token.expires_in - 30) * 1000,
+  };
+  return cachedToken.value;
+}
+
+export async function searchIgdbGames(search: string) {
+  const clientId = process.env.IGDB_CLIENT_ID?.trim();
+  const clientSecret = process.env.IGDB_CLIENT_SECRET?.trim();
+  if (!clientId || !clientSecret) return null;
+
+  const searchLiteral = JSON.stringify(search);
+
+  try {
+    const token = await getAccessToken(clientId, clientSecret);
+    if (!token) return null;
+
+    const response = await fetch("https://api.igdb.com/v4/games", {
+      method: "POST",
+      headers: {
+        "Client-ID": clientId,
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "text/plain",
+      },
+      body: `search ${searchLiteral}; fields name, cover.image_id; limit ${resultLimit};`,
+      signal: AbortSignal.timeout(requestTimeout),
+    });
+    if (response.status === 401 && cachedToken?.value === token) {
+      cachedToken = undefined;
+    }
+    if (!response.ok) return null;
+
+    const games = gamesSchema.parse(await response.json());
+    return games.slice(0, resultLimit).map((game) => ({
+      igdbId: game.id,
+      title: game.name,
+      coverUrl: game.cover
+        ? `https://images.igdb.com/igdb/image/upload/t_cover_big/${game.cover.image_id}.jpg`
+        : null,
+    }));
+  } catch {
+    return null;
+  }
+}
