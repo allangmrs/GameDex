@@ -41,7 +41,7 @@ export async function listEntries(userId: number) {
       platform: true,
       status: true,
       game: {
-        select: { title: true },
+        select: { title: true, coverUrl: true },
       },
     },
   });
