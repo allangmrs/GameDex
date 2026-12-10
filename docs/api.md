@@ -145,3 +145,18 @@ Use o `id` retornado como `gameId` em `POST /library` para adicionar o jogo à b
 | --- | --- |
 | `400 Bad Request` | O título está ausente, vazio ou tem tipo inválido. |
 | `401 Unauthorized` | O token está ausente, é inválido ou expirou. |
+
+## GET /games?search=cele
+
+Busca jogos do catálogo por parte do título, sem distinguir maiúsculas de minúsculas. Envie `Authorization: Bearer <token>` e um parâmetro `search` com 1 a 100 caracteres após a remoção dos espaços nas pontas.
+
+A resposta é `200 OK` com até 20 jogos ordenados por título. Se nenhum jogo corresponder, retorna `[]`.
+
+```json
+[{"id":2,"title":"Celeste"}]
+```
+
+| Status | Quando ocorre |
+| --- | --- |
+| `400 Bad Request` | O parâmetro `search` está ausente, é inválido ou fica fora do limite de 1 a 100 caracteres. |
+| `401 Unauthorized` | O token está ausente, é inválido ou expirou. |
