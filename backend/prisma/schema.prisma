@@ -21,8 +21,10 @@ model User {
 }
 
 model Game {
-  id    Int    @id @default(autoincrement())
-  title String
+  id             Int    @id @default(autoincrement())
+  title          String
+  igdbId         Int?   @unique
+  coverUrl       String?
   libraryEntries LibraryEntry[]
 }
 
