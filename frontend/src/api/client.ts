@@ -1,0 +1,30 @@
+import { z } from 'zod'
+
+const apiErrorSchema = z.object({
+  mensagem: z.string().optional(),
+  erros: z.record(z.string(), z.array(z.string())).optional(),
+  errosGerais: z.array(z.string()).optional(),
+})
+
+export type FieldErrors = Record<string, string[] | undefined>
+
+export function postJson(path: string, body: unknown, signal: AbortSignal) {
+  return fetch(`/api${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal,
+  })
+}
+
+export async function readApiError(response: Response, fallback: string) {
+  // Um erro do servidor ou do proxy também pode chegar sem um corpo JSON.
+  const body: unknown = await response.json().catch(() => null)
+  const result = apiErrorSchema.safeParse(body)
+  const error = result.success ? result.data : undefined
+
+  return {
+    message: error?.errosGerais?.[0] ?? error?.mensagem ?? fallback,
+    fields: error?.erros ?? {},
+  }
+}

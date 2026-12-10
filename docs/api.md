@@ -1,6 +1,13 @@
-# Cadastro
+# API da Entrega 1
 
-`POST /auth/register` recebe JSON com o cabeçalho `Content-Type: application/json`.
+O Express atende em `http://localhost:3000`. No desenvolvimento, o frontend
+envia requisições com o prefixo `/api` para o proxy do Vite, que remove esse
+prefixo antes de encaminhá-las ao Express. Os exemplos abaixo usam os
+caminhos do backend.
+
+## POST /auth/register
+
+Envie `Content-Type: application/json` e o corpo:
 
 ```json
 {
@@ -11,9 +18,17 @@
 }
 ```
 
-Todos os campos são obrigatórios. A API valida o formato do e-mail e exige pelo menos quatro caracteres na senha e na confirmação. Os dois valores devem coincidir.
+Todos os campos são obrigatórios. O e-mail deve ter formato válido. A senha
+e a confirmação devem ter pelo menos quatro caracteres, conter algo além de
+espaços e coincidir.
 
-Com campos inválidos, a API responde `400`. Por exemplo, para uma confirmação diferente da senha:
+- **201 Created** devolve `{"id":1,"username":"jogador","email":"jogador@example.com"}`.
+  O frontend encaminha para o login.
+- **400 Bad Request** devolve erros de validação. O objeto `erros` agrupa
+  mensagens por campo e `errosGerais` contém mensagens do formulário.
+- **409 Conflict** devolve `{"mensagem":"Nome de usuário ou e-mail já cadastrado."}`.
+
+Exemplo de resposta `400`:
 
 ```json
 {
@@ -23,11 +38,9 @@ Com campos inválidos, a API responde `400`. Por exemplo, para uma confirmação
 }
 ```
 
-A interface pode usar a primeira mensagem de cada campo e mostrar erros gerais junto ao formulário. Nesta etapa, dados válidos recebem `501` enquanto a persistência está em desenvolvimento.
+## POST /auth/login
 
-## Login
-
-`POST /auth/login` responde `401 Unauthorized` quando o usuário não existe ou a senha está incorreta.
+Envie `Content-Type: application/json` e o corpo:
 
 ```json
 { "mensagem": "Usuário ou senha inválidos." }
