@@ -10,7 +10,7 @@ const gameIdentifierSchema = z.int().positive().max(2_147_483_647);
 const addEntrySchema = z.object({
   gameId: gameIdentifierSchema.optional(),
   igdbId: gameIdentifierSchema.optional(),
-  platform: z.string().trim().min(1),
+  platformId: z.int().positive().max(2_147_483_647),
   status: z.enum(LibraryStatus).optional(),
 }).refine(
   ({ gameId, igdbId }) => (gameId === undefined) !== (igdbId === undefined),
@@ -31,7 +31,7 @@ export async function addEntry(req: Request, res: Response) {
   }
 
   const userId = res.locals.userId;
-  const { igdbId, platform, status } = result.data;
+  const { igdbId, platformId, status } = result.data;
   let gameId = result.data.gameId;
 
   if (igdbId !== undefined) {
@@ -53,7 +53,11 @@ export async function addEntry(req: Request, res: Response) {
   }
 
   try {
-    const entry = await libraryService.addEntry(userId, { gameId, platform, status });
+    const entry = await libraryService.addEntry(userId, { gameId, platformId, status });
+
+    if (entry === "platform_not_found") {
+      return res.status(404).json({ mensagem: "Plataforma não encontrada." });
+    }
 
     if (!entry) {
       return res.status(404).json({ mensagem: "Jogo não encontrado." });

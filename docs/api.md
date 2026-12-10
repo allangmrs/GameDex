@@ -57,12 +57,12 @@ Envie os cabeçalhos `Authorization: Bearer <token>` e `Content-Type: applicatio
 ```json
 {
   "gameId": 1,
-  "platform": "SWITCH",
+  "platformId": 2,
   "status": "PLAYING"
 }
 ```
 
-`gameId` deve ser um inteiro positivo. `platform` é obrigatória e será armazenada em maiúsculas, sem espaços nas pontas. `status` é opcional e aceita `NEVER_PLAYED`, `BACKLOG`, `PLAYING`, `COMPLETED` ou `COMPLETED_100_PERCENT`. O padrão é `NEVER_PLAYED`.
+`gameId` e `platformId` são inteiros positivos obrigatórios. Use o `id` retornado pelo `GET /platforms` como `platformId`. `status` é opcional e aceita `NEVER_PLAYED`, `BACKLOG`, `PLAYING`, `COMPLETED` ou `COMPLETED_100_PERCENT`. O padrão é `NEVER_PLAYED`.
 
 ### Resposta — 201 Created
 
@@ -70,6 +70,7 @@ Envie os cabeçalhos `Authorization: Bearer <token>` e `Content-Type: applicatio
 {
   "id": 12,
   "gameId": 1,
+  "platformId": 2,
   "platform": "SWITCH",
   "status": "PLAYING"
 }
@@ -79,7 +80,7 @@ Envie os cabeçalhos `Authorization: Bearer <token>` e `Content-Type: applicatio
 | ------------------ | ------------------------------------------------------------------------------- |
 | `400 Bad Request`  | O corpo da requisição contém campos obrigatórios ausentes ou valores inválidos. |
 | `401 Unauthorized` | O token está ausente, é inválido ou expirou.                                    |
-| `404 Not Found`    | O jogo informado não existe no catálogo.                                        |
+| `404 Not Found`    | O jogo ou a plataforma informada não existe no catálogo.                       |
 | `409 Conflict`     | O usuário já tem esse jogo na mesma plataforma.                                 |
 
 ## GET /library
@@ -205,15 +206,15 @@ O cadastro usa a mesma rota para as duas origens. Envie `Content-Type: applicati
 
 | Origem | Exemplo de corpo |
 | --- | --- |
-| Catálogo local | `{"gameId":2,"platform":"SWITCH","status":"PLAYING"}` |
-| Resultado da IGDB | `{"igdbId":26226,"platform":"SWITCH","status":"PLAYING"}` |
+| Catálogo local | `{"gameId":2,"platformId":2,"status":"PLAYING"}` |
+| Resultado da IGDB | `{"igdbId":26226,"platformId":2,"status":"PLAYING"}` |
 
-`platform` continua obrigatória e `status` continua opcional, com padrão `NEVER_PLAYED`. Quando recebe `igdbId`, o servidor reutiliza o jogo do catálogo local se já foi salvo. Na primeira inclusão, consulta a IGDB para obter o título e a capa, quando disponível.
+`platformId` é obrigatório e vem de `GET /platforms`. `status` é opcional, com padrão `NEVER_PLAYED`. Quando recebe `igdbId`, o servidor reutiliza o jogo do catálogo local se já foi salvo. Na primeira inclusão, consulta a IGDB para obter o título e a capa, quando disponível.
 
-A resposta `201 Created` mantém o formato atual:
+A resposta `201 Created` inclui `platformId` e também retorna o código legado em `platform` durante a transição:
 
 ```json
-{ "id": 4, "gameId": 7, "platform": "SWITCH", "status": "PLAYING" }
+{ "id": 4, "gameId": 7, "platformId": 2, "platform": "SWITCH", "status": "PLAYING" }
 ```
 
 `id` identifica a entrada usada para edição e remoção. `gameId` identifica o jogo no PostgreSQL. `igdbId` identifica o jogo na IGDB. Adicionar o mesmo jogo em outra plataforma gera outro `id` e reutiliza o `gameId`.
@@ -222,7 +223,7 @@ A resposta `201 Created` mantém o formato atual:
 | --- | --- |
 | `400 Bad Request` | Campos inválidos. Se ambos os IDs forem enviados ou ambos estiverem ausentes, a orientação aparece em `erros.identificador`. |
 | `401 Unauthorized` | O token está ausente, é inválido ou expirou. |
-| `404 Not Found` | O `gameId` não existe ou a IGDB confirmou que o `igdbId` não existe. |
+| `404 Not Found` | O jogo ou a plataforma não existe no catálogo, ou a IGDB confirmou que o `igdbId` não existe. |
 | `409 Conflict` | A conta já tem o jogo na plataforma escolhida. |
 | `503 Service Unavailable` | O servidor precisou consultar a IGDB para salvar e a consulta falhou. |
 
