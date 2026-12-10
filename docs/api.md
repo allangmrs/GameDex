@@ -120,3 +120,28 @@ Remove uma entrada da biblioteca do usuário autenticado. Use o `id` da entrada 
 | `400 Bad Request` | O ID é inválido. |
 | `401 Unauthorized` | O token está ausente, é inválido ou expirou. |
 | `404 Not Found` | A entrada não existe ou pertence a outra conta. |
+
+## POST /games
+
+Cadastra um jogo no catálogo. Envie `Authorization: Bearer <token>` e `Content-Type: application/json`.
+
+### Requisição
+
+```json
+{"title":"Celeste"}
+```
+
+`title` é obrigatório e deve conter texto após a remoção dos espaços nas pontas.
+
+### Resposta - 201 Created
+
+```json
+{"id":2,"title":"Celeste"}
+```
+
+Use o `id` retornado como `gameId` em `POST /library` para adicionar o jogo à biblioteca do usuário.
+
+| Status | Quando ocorre |
+| --- | --- |
+| `400 Bad Request` | O título está ausente, vazio ou tem tipo inválido. |
+| `401 Unauthorized` | O token está ausente, é inválido ou expirou. |
