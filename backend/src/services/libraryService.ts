@@ -3,9 +3,15 @@ import { prisma } from "../lib/prisma.ts";
 
 type AddEntryInput = {
   gameId: number;
-  platform: string;
+  platformId: number;
   status?: LibraryStatus;
 };
+
+const legacyPlatformByName = new Map([
+  ["PC", "STEAM"],
+  ["Nintendo Switch", "SWITCH"],
+  ["Nintendo 64", "N64"],
+]);
 
 export async function addEntry(userId: number, input: AddEntryInput) {
   const game = await prisma.game.findUnique({
@@ -15,17 +21,26 @@ export async function addEntry(userId: number, input: AddEntryInput) {
 
   if (!game) return null;
 
+  const platform = await prisma.platform.findUnique({
+    where: { id: input.platformId },
+    select: { name: true },
+  });
+
+  if (!platform) return "platform_not_found" as const;
+
   return prisma.libraryEntry.create({
     data: {
       userId,
       gameId: input.gameId,
-      platform: input.platform.trim().toUpperCase(),
+      platformId: input.platformId,
+      platform: legacyPlatformByName.get(platform.name) ?? platform.name.toUpperCase(),
       status: input.status ?? "NEVER_PLAYED",
     },
     select: {
       id: true,
       gameId: true,
       platform: true,
+      platformId: true,
       status: true,
     },
   });
@@ -39,9 +54,13 @@ export async function listEntries(userId: number) {
       id: true,
       gameId: true,
       platform: true,
+      platformId: true,
+      chosenPlatform: {
+        select: { name: true },
+      },
       status: true,
       game: {
-        select: { title: true },
+        select: { title: true, coverUrl: true },
       },
     },
   });

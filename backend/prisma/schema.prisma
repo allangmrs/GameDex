@@ -13,16 +13,18 @@ datasource db {
 }
 
 model User {
-  id           Int    @id @default(autoincrement())
-  username     String @unique
-  email        String @unique
-  passwordHash String
+  id             Int            @id @default(autoincrement())
+  username       String         @unique
+  email          String         @unique
+  passwordHash   String
   libraryEntries LibraryEntry[]
 }
 
 model Game {
-  id    Int    @id @default(autoincrement())
-  title String
+  id             Int            @id @default(autoincrement())
+  title          String
+  igdbId         Int?           @unique
+  coverUrl       String?
   libraryEntries LibraryEntry[]
 }
 
@@ -41,8 +43,17 @@ model LibraryEntry {
   platform String
   status   LibraryStatus @default(NEVER_PLAYED)
 
-  user User @relation(fields: [userId], references: [id])
-  game Game @relation(fields: [gameId], references: [id])
+  user       User      @relation(fields: [userId], references: [id])
+  game       Game      @relation(fields: [gameId], references: [id])
+  chosenPlatform Platform? @relation(fields: [platformId], references: [id])
+  platformId Int?
 
   @@unique([userId, gameId, platform])
+}
+
+model Platform {
+  id             Int            @id @default(autoincrement())
+  name           String
+  igdbId         Int?           @unique
+  libraryEntries LibraryEntry[]
 }
