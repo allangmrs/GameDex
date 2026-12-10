@@ -11,8 +11,8 @@ Envie `Content-Type: application/json` e o corpo:
 
 ```json
 {
-  "username": "jogador",
-  "email": "jogador@example.com",
+  "username": "user",
+  "email": "user@example.com",
   "password": "abcd1234",
   "confirmPassword": "abcd1234"
 }
@@ -33,9 +33,7 @@ Exemplo de resposta `400`:
 ```json
 {
   "mensagem": "Confira os dados do cadastro.",
-  "erros": {
-    "confirmPassword": ["A confirmação precisa ser igual à senha."]
-  },
+  "erros": { "confirmPassword": ["A confirmação precisa ser igual à senha."] },
   "errosGerais": []
 }
 ```
@@ -45,33 +43,133 @@ Exemplo de resposta `400`:
 Envie `Content-Type: application/json` e o corpo:
 
 ```json
-{"username":"jogador","password":"abcd1234"}
+{ "mensagem": "Usuário ou senha inválidos." }
 ```
 
-- **200 OK** devolve o usuário e um JWT com validade de uma hora.
-- **400 Bad Request** devolve `{"mensagem":"Informe o nome de usuário e a senha."}`
-  quando o corpo é inválido ou os campos obrigatórios estão vazios.
-- **401 Unauthorized** devolve `{"mensagem":"Usuário ou senha inválidos."}`
-  quando as credenciais não conferem.
+## POST /library
 
-Exemplo de resposta `200`:
+Adiciona à biblioteca do usuário autenticado um jogo que já existe no catálogo.
+
+Envie os cabeçalhos `Authorization: Bearer <token>` e `Content-Type: application/json`.
+
+### Requisição
 
 ```json
-{"user":{"id":1,"username":"jogador"},"token":"<jwt>"}
+{
+  "gameId": 1,
+  "platform": "SWITCH",
+  "status": "PLAYING"
+}
 ```
+
+`gameId` deve ser um inteiro positivo. `platform` é obrigatória e será armazenada em maiúsculas, sem espaços nas pontas. `status` é opcional e aceita `NEVER_PLAYED`, `BACKLOG`, `PLAYING`, `COMPLETED` ou `COMPLETED_100_PERCENT`. O padrão é `NEVER_PLAYED`.
+
+### Resposta — 201 Created
+
+```json
+{
+  "id": 12,
+  "gameId": 1,
+  "platform": "SWITCH",
+  "status": "PLAYING"
+}
+```
+
+| Status             | Quando ocorre                                                                   |
+| ------------------ | ------------------------------------------------------------------------------- |
+| `400 Bad Request`  | O corpo da requisição contém campos obrigatórios ausentes ou valores inválidos. |
+| `401 Unauthorized` | O token está ausente, é inválido ou expirou.                                    |
+| `404 Not Found`    | O jogo informado não existe no catálogo.                                        |
+| `409 Conflict`     | O usuário já tem esse jogo na mesma plataforma.                                 |
 
 ## GET /library
 
-Envie `Authorization: Bearer <jwt>`. A requisição não tem corpo.
+Lista as entradas do usuário autenticado. Envie `Authorization: Bearer <token>`.
 
-- **200 OK** devolve `[]`. Nesta entrega a lista é vazia e a rota confirma
-  o acesso privado. A listagem de jogos faz parte da Entrega 2.
-- **401 Unauthorized** devolve `{"mensagem":"Informe o token de acesso."}`
-  para cabeçalho ausente ou malformado. Um JWT inválido ou expirado recebe
-  `{"mensagem":"Token inválido."}` ou
-  `{"mensagem":"Token inválido ou expirado."}`.
+Em caso de sucesso, retorna `200 OK` com uma lista. Se a conta não tiver entradas, retorna `[]`.
 
-O frontend consulta essa rota antes de exibir `/biblioteca`. Se o servidor
-responder `401`, o frontend limpa a sessão da aba e volta ao login. O botão
-**Sair** também limpa a sessão local. Um token já emitido continua válido no
-servidor até expirar.
+```json
+[
+  {
+    "id": 1,
+    "gameId": 1,
+    "platform": "SWITCH",
+    "status": "PLAYING",
+    "game": { "title": "Hades" }
+  }
+]
+```
+
+Retorna `401 Unauthorized` se o token estiver ausente, for inválido ou estiver expirado.
+
+## PATCH /library/:id
+
+Atualiza o status de uma entrada da biblioteca do usuário autenticado. O `:id` é o `id` da entrada retornado por `GET /library` e deve ser um inteiro positivo.
+
+Envie `Authorization: Bearer <token>` e `Content-Type: application/json`.
+
+### Requisição
+
+```json
+{"status":"COMPLETED"}
+```
+
+O campo `status` é obrigatório. Os valores aceitos são `NEVER_PLAYED`, `BACKLOG`, `PLAYING`, `COMPLETED` e `COMPLETED_100_PERCENT`.
+
+| Status | Quando ocorre |
+| --- | --- |
+| `204 No Content` | O status foi atualizado. A resposta vem sem corpo. |
+| `400 Bad Request` | O ID ou o status é inválido, ou o status está ausente. |
+| `401 Unauthorized` | O token está ausente, é inválido ou expirou. |
+| `404 Not Found` | A entrada não existe ou pertence a outra conta. |
+
+## DELETE /library/:id
+
+Remove uma entrada da biblioteca do usuário autenticado. Use o `id` da entrada retornado por `GET /library` e envie `Authorization: Bearer <token>`. A requisição usa apenas o ID na URL.
+
+| Status | Quando ocorre |
+| --- | --- |
+| `204 No Content` | A entrada foi removida. A resposta vem sem corpo. |
+| `400 Bad Request` | O ID é inválido. |
+| `401 Unauthorized` | O token está ausente, é inválido ou expirou. |
+| `404 Not Found` | A entrada não existe ou pertence a outra conta. |
+
+## POST /games
+
+Cadastra um jogo no catálogo. Envie `Authorization: Bearer <token>` e `Content-Type: application/json`.
+
+### Requisição
+
+```json
+{"title":"Celeste"}
+```
+
+`title` é obrigatório e deve conter texto após a remoção dos espaços nas pontas.
+
+### Resposta - 201 Created
+
+```json
+{"id":2,"title":"Celeste"}
+```
+
+Use o `id` retornado como `gameId` em `POST /library` para adicionar o jogo à biblioteca do usuário.
+
+| Status | Quando ocorre |
+| --- | --- |
+| `400 Bad Request` | O título está ausente, vazio ou tem tipo inválido. |
+| `401 Unauthorized` | O token está ausente, é inválido ou expirou. |
+
+## GET /games?search=cele
+
+Busca jogos do catálogo por parte do título, sem distinguir maiúsculas de minúsculas. Envie `Authorization: Bearer <token>` e um parâmetro `search` com 1 a 100 caracteres após a remoção dos espaços nas pontas.
+
+A resposta é `200 OK` com até 20 jogos ordenados por título. Se nenhum jogo corresponder, retorna `[]`.
+
+```json
+[{"id":2,"title":"Celeste"}]
+```
+
+| Status | Quando ocorre |
+| --- | --- |
+| `400 Bad Request` | O parâmetro `search` está ausente, é inválido ou fica fora do limite de 1 a 100 caracteres. |
+| `401 Unauthorized` | O token está ausente, é inválido ou expirou. |

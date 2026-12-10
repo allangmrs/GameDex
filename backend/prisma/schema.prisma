@@ -17,4 +17,32 @@ model User {
   username     String @unique
   email        String @unique
   passwordHash String
+  libraryEntries LibraryEntry[]
+}
+
+model Game {
+  id    Int    @id @default(autoincrement())
+  title String
+  libraryEntries LibraryEntry[]
+}
+
+enum LibraryStatus {
+  NEVER_PLAYED
+  BACKLOG
+  PLAYING
+  COMPLETED
+  COMPLETED_100_PERCENT
+}
+
+model LibraryEntry {
+  id       Int           @id @default(autoincrement())
+  userId   Int
+  gameId   Int
+  platform String
+  status   LibraryStatus @default(NEVER_PLAYED)
+
+  user User @relation(fields: [userId], references: [id])
+  game Game @relation(fields: [gameId], references: [id])
+
+  @@unique([userId, gameId, platform])
 }
