@@ -1,4 +1,4 @@
-# API da Entrega 1
+# API do GameDex
 
 O Express atende em `http://localhost:3000`. No desenvolvimento, o frontend
 envia requisições com o prefixo `/api` para o proxy do Vite, que remove esse
@@ -168,11 +168,26 @@ Use o `id` retornado como `gameId` em `POST /library` para adicionar o jogo à b
 
 Busca jogos do catálogo por parte do título, sem distinguir maiúsculas de minúsculas. Envie `Authorization: Bearer <token>` e um parâmetro `search` com 1 a 100 caracteres após a remoção dos espaços nas pontas.
 
-A resposta é `200 OK` com até 20 jogos ordenados por título. Se nenhum jogo corresponder, retorna `[]`.
+A resposta é `200 OK` com até 20 jogos ordenados por título, com desempate pelo ID local. Se nenhum jogo corresponder, retorna `[]`. A consulta lê o catálogo compartilhado no PostgreSQL, inclusive jogos já importados. A busca externa é uma ação separada.
+
+Em `develop`, cada resultado contém `id` e `title`. O contrato da Entrega 3 acrescenta `igdbId` e `eligiblePlatforms` para que o frontend saiba quais opções oferecer ao selecionar o jogo.
 
 ```json
-[{"id":2,"title":"Celeste"}]
+[
+  { "id": 2, "title": "Celeste", "igdbId": null, "eligiblePlatforms": null },
+  {
+    "id": 7, "title": "Celeste", "igdbId": 26226,
+    "eligiblePlatforms": [{ "id": 1, "name": "PC" }, { "id": 2, "name": "Nintendo Switch" }]
+  }
+]
 ```
+
+Os IDs nos exemplos são ilustrativos. Dois registros podem ter o mesmo título. Em ambos os casos, envie o `id` do resultado como `gameId` para `POST /library`.
+
+| Resultado local | Opções de plataforma |
+| --- | --- |
+| Manual (`igdbId: null`) | `eligiblePlatforms: null` indica que a escolha é livre dentro do catálogo de `GET /platforms`. Para um novo jogo manual, crie o título com `POST /games` e use o `id` retornado. |
+| Vinculado (`igdbId` inteiro) | Ofereça apenas as opções de `eligiblePlatforms`, com o mesmo formato e mapeamento da busca externa. Uma lista vazia indica que nenhuma plataforma é elegível e impede a inclusão por esse resultado. |
 
 | Status | Quando ocorre |
 | --- | --- |
@@ -181,19 +196,48 @@ A resposta é `200 OK` com até 20 jogos ordenados por título. Se nenhum jogo c
 
 ## Entrega 3 — Integração com a IGDB
 
-O React chama as rotas com o prefixo `/api` pelo proxy do Vite. Os caminhos abaixo são os do Express. Todas exigem `Authorization: Bearer <token>`.
+Todas as rotas desta seção exigem `Authorization: Bearer <token>`. Na base da etapa 0 (`4714cd2`), já existem a busca externa com título e capa, o catálogo de plataformas e a inclusão por `gameId` ou `igdbId`. O retorno ampliado das duas buscas, a validação de elegibilidade e a migração da chave de unicidade são o contrato a implementar.
+
+### GET /platforms
+
+Lista o catálogo de plataformas do GameDex. Retorna `200 OK` com objetos ordenados por nome e depois por ID, ou `[]` quando o catálogo está vazio. Retorna `401 Unauthorized` se o token estiver ausente, for inválido ou estiver expirado.
+
+```json
+[
+  { "id": 3, "name": "Nintendo 64" },
+  { "id": 2, "name": "Nintendo Switch" },
+  { "id": 1, "name": "PC" }
+]
+```
+
+No cadastro manual, o seletor usa esse catálogo completo. A interface exibe a opção local `PC` como **Steam** e envia seu `id` numérico como `platformId`. O mesmo rótulo vale para as opções elegíveis e para a biblioteca.
 
 ### GET /games/igdb?search=celeste
 
 Busca jogos na IGDB sem gravar no catálogo local. Envie um único parâmetro `search` com 1 a 100 caracteres após remover os espaços nas pontas. A resposta contém até 20 resultados na ordem da IGDB.
 
-Exemplo ilustrativo de `200 OK`:
+Exemplo ilustrativo de `200 OK` no contrato acordado:
 
 ```json
 [
-  { "igdbId": 26226, "title": "Celeste", "coverUrl": "https://images.igdb.com/igdb/image/upload/t_cover_big/cob9dh.jpg" }
+  {
+    "igdbId": 26226,
+    "title": "Celeste",
+    "coverUrl": "https://images.igdb.com/igdb/image/upload/t_cover_big/cob9dh.jpg",
+    "releaseYear": 2018,
+    "platforms": [
+      { "igdbId": 6, "name": "PC (Microsoft Windows)" },
+      { "igdbId": 130, "name": "Nintendo Switch" },
+      { "igdbId": 48, "name": "PlayStation 4" }
+    ],
+    "eligiblePlatforms": [{ "id": 1, "name": "PC" }, { "id": 2, "name": "Nintendo Switch" }]
+  }
 ]
 ```
+
+Use `title`, `coverUrl` (URL HTTPS ou `null`) e `releaseYear` (ano UTC do primeiro lançamento ou `null`) para identificar a edição. `platforms` lista as plataformas informadas pela IGDB como pares `{igdbId, name}`. O backend calcula `eligiblePlatforms` cruzando essas plataformas com o catálogo local pelo mapeamento de IDs. Por exemplo, Windows na IGDB corresponde a PC no catálogo do GameDex. Cada opção elegível traz `{id, name}` locais, prontos para o seletor.
+
+Se a IGDB não informar plataformas, as duas listas vêm vazias. Se informar plataformas mas nenhuma tiver correspondência local, apenas `eligiblePlatforms` vem vazia. O jogo continua visível nos resultados e a interface informa que não há plataforma disponível para adicioná-lo.
 
 | Status | Quando ocorre |
 | --- | --- |
@@ -215,6 +259,8 @@ O cadastro usa a mesma rota para as duas origens. Envie `Content-Type: applicati
 
 `platformId` é obrigatório e vem de `GET /platforms`. `status` é opcional, com padrão `NEVER_PLAYED`. Quando recebe `igdbId`, o servidor reutiliza o jogo do catálogo local se já foi salvo. Na primeira inclusão, consulta a IGDB para obter o título e a capa, quando disponível.
 
+Pelo contrato da Entrega 3, o servidor também verifica a plataforma antes de criar a entrada. Um jogo manual aceita qualquer `platformId` existente. Um jogo vinculado aceita apenas um ID local de suas `eligiblePlatforms`, inclusive quando a requisição usa `gameId`. O backend determina o vínculo a partir do jogo e valida a escolha independentemente do filtro do frontend.
+
 A resposta `201 Created` inclui `platformId` e também retorna o código legado em `platform` durante a transição:
 
 ```json
@@ -229,7 +275,8 @@ A resposta `201 Created` inclui `platformId` e também retorna o código legado 
 | `401 Unauthorized` | O token está ausente, é inválido ou expirou. |
 | `404 Not Found` | O jogo ou a plataforma não existe no catálogo, ou a IGDB confirmou que o `igdbId` não existe. |
 | `409 Conflict` | A conta já tem o jogo na plataforma escolhida. |
-| `503 Service Unavailable` | O servidor precisou consultar a IGDB para salvar e a consulta falhou. |
+| `422 Unprocessable Entity` | A plataforma local existe, mas é incompatível com o jogo vinculado. A entrada não é criada. |
+| `503 Service Unavailable` | Uma consulta necessária à IGDB para resolver o jogo ou verificar a elegibilidade falhou. A entrada não é criada e o usuário pode tentar novamente. |
 
 Exemplo de erro de identificador:
 
@@ -242,7 +289,7 @@ Exemplo de erro de identificador:
 }
 ```
 
-No PostgreSQL, `Game` ganha `igdbId` opcional e único e `coverUrl` opcional. A restrição permite reutilizar o mesmo jogo sob inclusões simultâneas. Jogos manuais continuam válidos e títulos iguais podem pertencer a jogos diferentes.
+No PostgreSQL, `Game.igdbId` é opcional e único. Na biblioteca, a chave de unicidade acordada é `(userId, gameId, platformId)`. A base da etapa 0 ainda usa `(userId, gameId, platform)`, com o código textual legado. A migração deve reconciliar códigos antigos e eventuais duplicatas antes de trocar a restrição, preservando o acesso às entradas antigas. Enquanto houver entradas com `platformId: null`, a listagem usa o texto legado para exibição. Novas inclusões sempre exigem o ID local da plataforma.
 
 ### GET /library com capas da IGDB
 
@@ -270,3 +317,6 @@ O front usa a capa padrão quando recebe `null`. Quando há uma URL, ela é recu
 2. Conferir que as entradas têm IDs diferentes e compartilham o mesmo `gameId`.
 3. Repetir a inclusão no Switch e confirmar a resposta `409`.
 4. Recarregar a biblioteca e conferir o título e a capa, quando disponível.
+5. Buscar o mesmo jogo pelo catálogo local e conferir que o resultado vinculado oferece as mesmas plataformas elegíveis. Para uma plataforma existente e incompatível, conferir `422` tanto com `gameId` quanto com `igdbId`.
+6. Selecionar um jogo manual pela busca local, escolher uma plataforma do catálogo completo e confirmar a inclusão. Verificar que um resultado vinculado com `eligiblePlatforms: []` impede a inclusão na interface.
+7. Conferir que uma busca externa sem correspondências retorna `200` com `[]` e que a indisponibilidade externa retorna `503`. Em ambos os casos, a busca no catálogo local e o cadastro de um jogo manual continuam disponíveis.
