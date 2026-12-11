@@ -12,13 +12,14 @@ type SearchState =
 type CatalogSearchProps = {
   token: string
   selectedGame: CatalogGame | null
+  disabled: boolean
   onSelect: (game: CatalogGame | null) => void
   onSessionExpired: () => void
 }
 
 const searchError = 'Não foi possível buscar jogos no catálogo. Tente novamente.'
 
-export function CatalogSearch({ token, selectedGame, onSelect, onSessionExpired }: CatalogSearchProps) {
+export function CatalogSearch({ token, selectedGame, disabled, onSelect, onSessionExpired }: CatalogSearchProps) {
   const [query, setQuery] = useState('')
   const [search, setSearch] = useState<SearchState>({ status: 'idle' })
   const activeRequest = useRef<AbortController | null>(null)
@@ -35,7 +36,7 @@ export function CatalogSearch({ token, selectedGame, onSelect, onSessionExpired 
 
   async function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (activeRequest.current) return
+    if (disabled || activeRequest.current) return
 
     const term = catalogSearchSchema.safeParse(query)
     if (!term.success) {
@@ -98,11 +99,12 @@ export function CatalogSearch({ token, selectedGame, onSelect, onSessionExpired 
             autoComplete="off"
             value={query}
             required
+            disabled={disabled}
             aria-invalid={search.status === 'invalid' || undefined}
             aria-describedby={search.status === 'invalid' ? 'catalog-search-error' : undefined}
             onChange={changeQuery}
           />
-          <button type="submit" disabled={search.status === 'loading'}>Buscar</button>
+          <button type="submit" disabled={disabled || search.status === 'loading'}>Buscar</button>
         </div>
         {search.status === 'invalid' && (
           <p id="catalog-search-error" className="field-error" role="alert">{search.message}</p>
@@ -112,7 +114,7 @@ export function CatalogSearch({ token, selectedGame, onSelect, onSessionExpired 
       {selectedGame && (
         <div className="catalog-selection">
           <p role="status">Selecionado: <strong>{selectedGame.title}</strong></p>
-          <button type="button" className="secondary" onClick={clearSelection}>Limpar seleção</button>
+          <button type="button" className="secondary" disabled={disabled} onClick={clearSelection}>Limpar seleção</button>
         </div>
       )}
 
@@ -129,6 +131,7 @@ export function CatalogSearch({ token, selectedGame, onSelect, onSessionExpired 
                 type="radio"
                 name="catalog-game"
                 checked={selectedGame?.id === game.id}
+                disabled={disabled}
                 onChange={() => onSelect(game)}
               />
               <span>{game.title}</span>

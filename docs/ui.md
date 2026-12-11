@@ -95,5 +95,6 @@ Ao atualizar o design, revise a seção correspondente e acrescente uma linha ao
 | 2026-12-10 | Base visual aplicada ao login, ao cadastro e à biblioteca. O contorno dos campos reforça a distinção entre controles e superfícies. Validar com teclado, a 320 px e com zoom de 200%. |
 | 2026-12-10 | Listagem com um card por entrada e indicadores para os cinco status. Títulos que excedem duas linhas podem ser expandidos. Validar com o mesmo jogo em duas plataformas e títulos longos. |
 | 2026-12-11 | Busca no catálogo local com seleção por título. Validar termos vazios, busca sem resultados, falha de comunicação e seleção por teclado. |
+| 2026-12-11 | Cadastro na biblioteca com plataforma livre e escolha de status. Validar duplicidade, preservação do formulário e nova tentativa após criação do título no catálogo. |
 
 Referências de design da especificação inicial · `performance-cheatsheet.md`, `ui-cheatsheet.md`, `emil-design-eng`, `remove-animations` e `break-ui`.

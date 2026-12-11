@@ -1,7 +1,7 @@
 import { z } from 'zod'
-import { getAuthenticated } from './client.ts'
+import { getAuthenticated, postJson } from './client.ts'
 
-const libraryStatusSchema = z.enum([
+export const libraryStatusSchema = z.enum([
   'NEVER_PLAYED',
   'BACKLOG',
   'PLAYING',
@@ -19,7 +19,18 @@ const libraryEntrySchema = z.object({
 
 export const libraryListSchema = z.array(libraryEntrySchema)
 export type LibraryEntry = z.infer<typeof libraryEntrySchema>
+export type LibraryStatus = z.infer<typeof libraryStatusSchema>
 
 export function getLibrary(token: string, signal: AbortSignal) {
   return getAuthenticated('/library', token, signal)
+}
+
+type AddLibraryEntryInput = {
+  gameId: number
+  platform: string
+  status?: LibraryStatus
+}
+
+export function addLibraryEntry(entry: AddLibraryEntryInput, token: string, signal: AbortSignal) {
+  return postJson('/library', entry, signal, token)
 }

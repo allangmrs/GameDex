@@ -16,10 +16,13 @@ export function getAuthenticated(path: string, token: string, signal: AbortSigna
   })
 }
 
-export function postJson(path: string, body: unknown, signal: AbortSignal) {
+export function postJson(path: string, body: unknown, signal: AbortSignal, token?: string) {
+  const headers = new Headers({ 'Content-Type': 'application/json' })
+  if (token) headers.set('Authorization', `Bearer ${token}`)
+
   return fetch(`/api${path}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers,
     body: JSON.stringify(body),
     signal,
   })
