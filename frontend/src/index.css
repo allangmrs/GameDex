@@ -377,6 +377,10 @@ button:disabled {
   margin-top: 0;
 }
 
+.library-content > h2 {
+  font-size: 1.125rem;
+}
+
 .library-feedback {
   color: var(--muted);
 }
@@ -405,6 +409,53 @@ button:disabled {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0.375rem;
+}
+
+.library-entry-actions, .library-entry-buttons {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.library-entry-actions button, .library-entry-buttons button {
+  font-size: 0.875rem;
+}
+
+.library-entry-actions button[aria-disabled='true'] {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.library-entry-editor, .library-entry-confirmation, .library-entry-error {
+  grid-column: 1 / -1;
+}
+
+.library-entry-editor, .library-entry-confirmation {
+  gap: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.library-entry-editor {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+
+.library-entry-confirmation {
+  display: grid;
+  overflow-wrap: anywhere;
+}
+
+button.danger {
+  background: var(--error);
+}
+
+@media (hover: hover) {
+  button.danger:hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--error) 85%, var(--text-heading));
+  }
 }
 
 .library-entry-title {

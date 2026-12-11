@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { getAuthenticated, postJson } from './client.ts'
+import { deleteAuthenticated, getAuthenticated, patchJson, postJson } from './client.ts'
 
 export const libraryStatusSchema = z.enum([
   'NEVER_PLAYED',
@@ -33,4 +33,12 @@ type AddLibraryEntryInput = {
 
 export function addLibraryEntry(entry: AddLibraryEntryInput, token: string, signal: AbortSignal) {
   return postJson('/library', entry, signal, token)
+}
+
+export function updateLibraryEntryStatus(id: number, status: LibraryStatus, token: string, signal: AbortSignal) {
+  return patchJson(`/library/${id}`, { status }, signal, token)
+}
+
+export function deleteLibraryEntry(id: number, token: string, signal: AbortSignal) {
+  return deleteAuthenticated(`/library/${id}`, token, signal)
 }

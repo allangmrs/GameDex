@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { getLibrary, libraryListSchema } from '../api/library.ts'
-import type { LibraryEntry } from '../api/library.ts'
+import type { LibraryEntry, LibraryStatus } from '../api/library.ts'
 import { clearSession, readSession } from '../auth/session.ts'
 import { LibraryAdd } from '../components/LibraryAdd.tsx'
 import { LibraryList } from '../components/LibraryList.tsx'
@@ -9,6 +9,8 @@ import { navigate } from '../navigation.ts'
 type LibraryState =
   | { status: 'loading' | 'error'; entries?: LibraryEntry[] }
   | { status: 'ready'; entries: LibraryEntry[] }
+
+type RemovalFeedback = { kind: 'success' | 'error'; message: string }
 
 function expireSession() {
   clearSession()
@@ -19,6 +21,9 @@ export function LibraryPage() {
   const [session] = useState(readSession)
   const [library, setLibrary] = useState<LibraryState>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
+  const [removalFeedback, setRemovalFeedback] = useState<RemovalFeedback | null>(null)
+  const activeLoad = useRef<AbortController | null>(null)
+  const entriesHeading = useRef<HTMLHeadingElement>(null)
 
   useEffect(() => {
     if (!session) {
@@ -27,6 +32,7 @@ export function LibraryPage() {
     }
 
     const controller = new AbortController()
+    activeLoad.current = controller
     const token = session.token
 
     async function loadLibrary() {
@@ -51,6 +57,8 @@ export function LibraryPage() {
         if (!controller.signal.aborted) {
           setLibrary((current) => ({ status: 'error', entries: current.entries }))
         }
+      } finally {
+        if (activeLoad.current === controller) activeLoad.current = null
       }
     }
 
@@ -64,8 +72,35 @@ export function LibraryPage() {
   }
 
   function refreshLibrary() {
+    activeLoad.current?.abort()
     setLibrary((current) => ({ status: 'loading', entries: current.entries }))
     setAttempt((previous) => previous + 1)
+  }
+
+  function updateEntries(update: (entries: LibraryEntry[]) => LibraryEntry[]) {
+    setLibrary((current) => {
+      if (!current.entries) return current
+      return { ...current, entries: update(current.entries) }
+    })
+
+    // Uma leitura em andamento pode ter começado antes da mutação.
+    if (activeLoad.current) refreshLibrary()
+  }
+
+  function changeEntryStatus(id: number, status: LibraryStatus) {
+    updateEntries((entries) => entries.map((entry) => entry.id === id ? { ...entry, status } : entry))
+  }
+
+  function removeEntry(id: number) {
+    updateEntries((entries) => entries.filter((entry) => entry.id !== id))
+    setRemovalFeedback({ kind: 'success', message: 'Entrada removida da biblioteca.' })
+    entriesHeading.current?.focus()
+  }
+
+  function reconcileMissingEntry(message: string) {
+    setRemovalFeedback({ kind: 'error', message })
+    refreshLibrary()
+    entriesHeading.current?.focus()
   }
 
   if (!session) {
@@ -87,6 +122,12 @@ export function LibraryPage() {
         />
       )}
       <div className="library-content">
+        {library.entries && <h2 id="library-entries-title" ref={entriesHeading} tabIndex={-1}>Jogos da biblioteca</h2>}
+        {removalFeedback && (
+          <p className={`notice ${removalFeedback.kind}`} role={removalFeedback.kind === 'error' ? 'alert' : 'status'}>
+            {removalFeedback.message}
+          </p>
+        )}
         {library.status === 'loading' && (
           <p className="library-feedback" role="status">
             {library.entries ? 'Atualizando biblioteca…' : 'Carregando biblioteca…'}
@@ -102,7 +143,16 @@ export function LibraryPage() {
             </div>
           </>
         )}
-        {library.entries && library.entries.length > 0 && <LibraryList entries={library.entries} />}
+        {library.entries && library.entries.length > 0 && (
+          <LibraryList
+            entries={library.entries}
+            token={session.token}
+            onSessionExpired={expireSession}
+            onStatusChanged={changeEntryStatus}
+            onRemoved={removeEntry}
+            onMissing={reconcileMissingEntry}
+          />
+        )}
         {library.status === 'ready' && library.entries.length === 0 && (
           <p className="empty-library">Sua biblioteca ainda está vazia.</p>
         )}
