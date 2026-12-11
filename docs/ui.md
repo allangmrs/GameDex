@@ -92,5 +92,6 @@ Ao atualizar o design, revise a seção correspondente e acrescente uma linha ao
 | --- | --- |
 | 2026-12-10 | Especificação inicial da Entrega 2. Define a paleta, a tipografia, os status, o movimento e os critérios de revisão do frontend. |
 | 2026-12-10 | Base visual aplicada ao login, ao cadastro e à biblioteca. O contorno dos campos reforça a distinção entre controles e superfícies. Validar com teclado, a 320 px e com zoom de 200%. |
+| 2026-12-10 | Listagem com um card por entrada e indicadores para os cinco status. Títulos que excedem duas linhas podem ser expandidos. Validar com o mesmo jogo em duas plataformas e títulos longos. |
 
 Referências de design da especificação inicial · `performance-cheatsheet.md`, `ui-cheatsheet.md`, `emil-design-eng`, `remove-animations` e `break-ui`.
