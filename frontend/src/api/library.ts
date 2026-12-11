@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { getAuthenticated } from './client.ts'
 
 const libraryStatusSchema = z.enum([
   'NEVER_PLAYED',
@@ -20,9 +21,5 @@ export const libraryListSchema = z.array(libraryEntrySchema)
 export type LibraryEntry = z.infer<typeof libraryEntrySchema>
 
 export function getLibrary(token: string, signal: AbortSignal) {
-  return fetch('/api/library', {
-    headers: { Authorization: `Bearer ${token}` },
-    signal,
-    cache: 'no-store',
-  })
+  return getAuthenticated('/library', token, signal)
 }

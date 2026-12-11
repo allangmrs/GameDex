@@ -69,6 +69,7 @@ Faça a base visual no primeiro commit da branch `feature/library-crud-frontend`
 | Etapa | Comportamento a revisar |
 | --- | --- |
 | Listar | Preserve carregamento, biblioteca vazia, erro com nova tentativa e sessão expirada. Mostre título, plataforma e status para cada entrada de `GET /library`. |
+| Buscar | Diferencie carregamento, resultados vazios e falha da API. Deixe a seleção visível e permita trocar ou limpar o jogo pelo teclado. |
 | Cadastrar | Permita buscar ou cadastrar o título no catálogo e associar o `gameId` à plataforma e ao status. Preserve os dados preenchidos quando houver erro ou duplicidade. Bloqueie o reenvio durante a gravação. |
 | Alterar status | Use o ID da entrada e atualize o rótulo e a cor após a confirmação da API. Em caso de falha, mantenha o status anterior e mostre a mensagem. |
 | Remover | Confirme título e plataforma. Retire a entrada após a confirmação da API. Em caso de falha, mantenha o item e mostre a mensagem. |
@@ -93,5 +94,6 @@ Ao atualizar o design, revise a seção correspondente e acrescente uma linha ao
 | 2026-12-10 | Especificação inicial da Entrega 2. Define a paleta, a tipografia, os status, o movimento e os critérios de revisão do frontend. |
 | 2026-12-10 | Base visual aplicada ao login, ao cadastro e à biblioteca. O contorno dos campos reforça a distinção entre controles e superfícies. Validar com teclado, a 320 px e com zoom de 200%. |
 | 2026-12-10 | Listagem com um card por entrada e indicadores para os cinco status. Títulos que excedem duas linhas podem ser expandidos. Validar com o mesmo jogo em duas plataformas e títulos longos. |
+| 2026-12-11 | Busca no catálogo local com seleção por título. Validar termos vazios, busca sem resultados, falha de comunicação e seleção por teclado. |
 
 Referências de design da especificação inicial · `performance-cheatsheet.md`, `ui-cheatsheet.md`, `emil-design-eng`, `remove-animations` e `break-ui`.

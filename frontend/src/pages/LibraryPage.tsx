@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
+import type { CatalogGame } from '../api/catalog.ts'
 import { getLibrary, libraryListSchema } from '../api/library.ts'
 import type { LibraryEntry } from '../api/library.ts'
 import { clearSession, readSession } from '../auth/session.ts'
+import { CatalogSearch } from '../components/CatalogSearch.tsx'
 import { LibraryList } from '../components/LibraryList.tsx'
 import { navigate } from '../navigation.ts'
 
@@ -10,10 +12,16 @@ type LibraryState =
   | { status: 'error' }
   | { status: 'ready'; entries: LibraryEntry[] }
 
+function expireSession() {
+  clearSession()
+  navigate('/login?sessao=expirada', true)
+}
+
 export function LibraryPage() {
   const [session] = useState(readSession)
   const [library, setLibrary] = useState<LibraryState>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
+  const [selectedGame, setSelectedGame] = useState<CatalogGame | null>(null)
 
   useEffect(() => {
     if (!session) {
@@ -31,8 +39,7 @@ export function LibraryPage() {
         if (controller.signal.aborted) return
 
         if (response.status === 401) {
-          clearSession()
-          navigate('/login?sessao=expirada', true)
+          expireSession()
           return
         }
 
@@ -73,6 +80,14 @@ export function LibraryPage() {
         <button type="button" className="secondary" onClick={signOut}>Sair</button>
       </div>
       <p className="library-user">Olá, {session.user.username}.</p>
+      {library.status === 'ready' && (
+        <CatalogSearch
+          token={session.token}
+          selectedGame={selectedGame}
+          onSelect={setSelectedGame}
+          onSessionExpired={expireSession}
+        />
+      )}
       <div className="library-content">
         {library.status === 'loading' && <p role="status">Carregando biblioteca…</p>}
         {library.status === 'error' && (

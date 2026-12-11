@@ -8,6 +8,14 @@ const apiErrorSchema = z.object({
 
 export type FieldErrors = Record<string, string[] | undefined>
 
+export function getAuthenticated(path: string, token: string, signal: AbortSignal) {
+  return fetch(`/api${path}`, {
+    headers: { Authorization: `Bearer ${token}` },
+    signal,
+    cache: 'no-store',
+  })
+}
+
 export function postJson(path: string, body: unknown, signal: AbortSignal) {
   return fetch(`/api${path}`, {
     method: 'POST',
