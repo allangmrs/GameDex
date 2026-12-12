@@ -2,7 +2,6 @@ import type { Request, Response } from "express";
 import { z } from "zod";
 import { Prisma } from "../generated/prisma/client.ts";
 import { LibraryStatus } from "../generated/prisma/enums.ts";
-import { resolveIgdbGame } from "../services/gameService.ts";
 import * as libraryService from "../services/libraryService.ts";
 
 const gameIdentifierSchema = z.int().positive().max(2_147_483_647);
@@ -31,36 +30,27 @@ export async function addEntry(req: Request, res: Response) {
   }
 
   const userId = res.locals.userId;
-  const { igdbId, platformId, status } = result.data;
-  let gameId = result.data.gameId;
-
-  if (igdbId !== undefined) {
-    const game = await resolveIgdbGame(igdbId);
-
-    if (game.status === "not_found") {
-      return res.status(404).json({ mensagem: "Jogo não encontrado na IGDB." });
-    }
-
-    if (game.status === "unavailable") {
-      return res.status(503).json({ mensagem: "A IGDB está indisponível. Tente novamente mais tarde." });
-    }
-
-    gameId = game.gameId;
-  }
-
-  if (gameId === undefined) {
-    throw new Error("O ID local do jogo não foi resolvido.");
-  }
-
   try {
-    const entry = await libraryService.addEntry(userId, { gameId, platformId, status });
+    const entry = await libraryService.addEntry(userId, result.data);
 
     if (entry === "platform_not_found") {
       return res.status(404).json({ mensagem: "Plataforma não encontrada." });
     }
 
-    if (!entry) {
+    if (entry === "game_not_found") {
       return res.status(404).json({ mensagem: "Jogo não encontrado." });
+    }
+
+    if (entry === "not_found") {
+      return res.status(404).json({ mensagem: "Jogo não encontrado na IGDB." });
+    }
+
+    if (entry === "unavailable") {
+      return res.status(503).json({ mensagem: "A IGDB está indisponível. Tente novamente mais tarde." });
+    }
+
+    if (entry === "incompatible_platform") {
+      return res.status(422).json({ mensagem: "Esta plataforma não é compatível com o jogo." });
     }
 
     return res.status(201).json(entry);

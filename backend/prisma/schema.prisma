@@ -48,7 +48,7 @@ model LibraryEntry {
   chosenPlatform Platform? @relation(fields: [platformId], references: [id])
   platformId Int?
 
-  @@unique([userId, gameId, platform])
+  @@unique([userId, gameId, platformId])
 }
 
 model Platform {
