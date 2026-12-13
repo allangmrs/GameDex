@@ -3,7 +3,7 @@ import type { FormEvent } from 'react'
 import { deleteLibraryEntry, libraryStatusSchema, updateLibraryEntryStatus } from '../api/library.ts'
 import type { LibraryEntry, LibraryStatus } from '../api/library.ts'
 import { readApiError } from '../api/client.ts'
-import { platformLabel } from '../library/platform.ts'
+import { entryPlatformLabel } from '../library/platform.ts'
 import { statusPresentation } from '../library/status.ts'
 import { GameCover } from './GameCover.tsx'
 import { IgdbAttribution } from './IgdbAttribution.tsx'
@@ -60,11 +60,11 @@ type LibraryEntryActions = {
   onMissing: (message: string) => void
 }
 
-type LibraryEntryCardProps = LibraryEntryActions & { entry: LibraryEntry }
+type LibraryEntryCardProps = LibraryEntryActions & { entry: LibraryEntry; hidden: boolean }
 
 type EntryAction = 'status' | 'remove'
 
-function LibraryEntryCard({ entry, token, onSessionExpired, onStatusChanged, onRemoved, onMissing }: LibraryEntryCardProps) {
+function LibraryEntryCard({ entry, hidden, token, onSessionExpired, onStatusChanged, onRemoved, onMissing }: LibraryEntryCardProps) {
   const [action, setAction] = useState<EntryAction | null>(null)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
@@ -74,7 +74,7 @@ function LibraryEntryCard({ entry, token, onSessionExpired, onStatusChanged, onR
   const cancelRemovalButton = useRef<HTMLButtonElement>(null)
   const statusSelect = useRef<HTMLSelectElement>(null)
   const currentStatus = statusPresentation[entry.status]
-  const platform = platformLabel(entry.chosenPlatform?.name ?? entry.platform)
+  const platform = entryPlatformLabel(entry)
   const titleId = `library-entry-title-${entry.id}`
   const platformId = `library-entry-platform-${entry.id}`
   const editorId = `library-status-editor-${entry.id}`
@@ -165,8 +165,8 @@ function LibraryEntryCard({ entry, token, onSessionExpired, onStatusChanged, onR
     return mutateEntry(
       (signal) => updateLibraryEntryStatus(entry.id, status, token, signal),
       () => {
-        onStatusChanged(entry.id, status)
         closeAction()
+        onStatusChanged(entry.id, status)
       },
       'Não foi possível alterar o status. Tente novamente.',
     )
@@ -185,7 +185,7 @@ function LibraryEntryCard({ entry, token, onSessionExpired, onStatusChanged, onR
   }
 
   return (
-    <li className="library-entry">
+    <li className="library-entry" hidden={hidden}>
       <div className="library-entry-game">
         <GameCover url={entry.game.coverUrl} />
         <div className="library-entry-details">
@@ -246,13 +246,16 @@ function LibraryEntryCard({ entry, token, onSessionExpired, onStatusChanged, onR
   )
 }
 
-export function LibraryList({ entries, ...actions }: LibraryEntryActions & { entries: LibraryEntry[] }) {
+export function LibraryList({ entries, visibleIds, ...actions }: LibraryEntryActions & {
+  entries: LibraryEntry[]
+  visibleIds: Set<number>
+}) {
   return (
     <>
-      <ul className="library-list" role="list" aria-labelledby="library-entries-title">
-        {entries.map((entry) => <LibraryEntryCard key={entry.id} entry={entry} {...actions} />)}
+      <ul className="library-list" role="list" aria-labelledby="library-entries-title" hidden={visibleIds.size === 0}>
+        {entries.map((entry) => <LibraryEntryCard key={entry.id} entry={entry} hidden={!visibleIds.has(entry.id)} {...actions} />)}
       </ul>
-      {entries.some(({ game }) => game.coverUrl) && <IgdbAttribution />}
+      {entries.some(({ id, game }) => visibleIds.has(id) && game.coverUrl) && <IgdbAttribution />}
     </>
   )
 }

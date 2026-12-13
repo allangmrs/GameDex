@@ -284,13 +284,17 @@ button:disabled {
   justify-items: start;
 }
 
-.catalog-sources {
+.library-views, .catalog-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
 }
 
-.catalog-sources button[aria-pressed='true'] {
+.library-views {
+  margin-top: 1rem;
+}
+
+.library-views button[aria-pressed='true'] {
   border-color: var(--accent);
   color: var(--accent);
 }
@@ -304,6 +308,10 @@ button:disabled {
 .catalog-feedback, .catalog-results legend {
   color: var(--muted);
   font-size: 0.875rem;
+}
+
+.catalog-feedback, .library-add-form p {
+  overflow-wrap: anywhere;
 }
 
 .catalog-selection {
@@ -433,6 +441,17 @@ button:disabled {
 
 .library-feedback {
   color: var(--muted);
+}
+
+.library-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 0.75rem;
+  align-items: end;
+}
+
+.library-content[hidden], .library-list[hidden], .library-entry[hidden] {
+  display: none;
 }
 
 .library-list {
