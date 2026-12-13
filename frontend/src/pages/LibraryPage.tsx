@@ -12,6 +12,8 @@ type LibraryState =
 
 type RemovalFeedback = { kind: 'success' | 'error'; message: string }
 
+const removalSuccessDuration = 5000
+
 function expireSession() {
   clearSession()
   navigate('/login?sessao=expirada', true)
@@ -24,6 +26,16 @@ export function LibraryPage() {
   const [removalFeedback, setRemovalFeedback] = useState<RemovalFeedback | null>(null)
   const activeLoad = useRef<AbortController | null>(null)
   const entriesHeading = useRef<HTMLHeadingElement>(null)
+
+  useEffect(() => {
+    if (removalFeedback?.kind !== 'success') return
+
+    const timer = window.setTimeout(() => {
+      setRemovalFeedback((current) => current === removalFeedback ? null : current)
+    }, removalSuccessDuration)
+
+    return () => window.clearTimeout(timer)
+  }, [removalFeedback])
 
   useEffect(() => {
     if (!session) {

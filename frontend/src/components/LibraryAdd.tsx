@@ -15,9 +15,11 @@ import { statusPresentation } from '../library/status.ts'
 import { CatalogSearch } from './CatalogSearch.tsx'
 import { IgdbSearch } from './IgdbSearch.tsx'
 
+const platformRequiredError = 'Selecione uma plataforma.'
+
 const libraryAddSchema = z.object({
   title: z.string().trim().min(1, 'Informe o título do jogo.').optional(),
-  platformId: z.string().regex(/^[1-9]\d*$/, 'Selecione a plataforma.')
+  platformId: z.string({ error: platformRequiredError }).regex(/^[1-9]\d*$/, platformRequiredError)
     .transform(Number).pipe(z.int().positive()),
   status: libraryStatusSchema,
 })
