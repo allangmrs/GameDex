@@ -27,7 +27,7 @@ export function getLibrary(token: string, signal: AbortSignal) {
 
 type AddLibraryEntryInput = {
   gameId: number
-  platform: string
+  platformId: number
   status?: LibraryStatus
 }
 

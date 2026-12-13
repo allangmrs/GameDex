@@ -6,18 +6,26 @@ import type { CatalogGame } from '../api/catalog.ts'
 import { readApiError } from '../api/client.ts'
 import type { FieldErrors } from '../api/client.ts'
 import { addLibraryEntry, libraryStatusSchema } from '../api/library.ts'
+import { getPlatforms, platformListSchema } from '../api/platforms.ts'
+import type { Platform } from '../api/platforms.ts'
+import { platformLabel } from '../library/platform.ts'
 import { statusPresentation } from '../library/status.ts'
 import { CatalogSearch } from './CatalogSearch.tsx'
 
 const libraryAddSchema = z.object({
   title: z.string().trim().min(1, 'Informe o título do jogo.').optional(),
-  platform: z.string().trim().min(1, 'Informe a plataforma.'),
+  platformId: z.string().regex(/^[1-9]\d*$/, 'Selecione a plataforma.')
+    .transform(Number).pipe(z.int().positive()),
   status: libraryStatusSchema,
 })
 
 type Feedback =
   | { kind: 'error'; message: string; fields?: FieldErrors }
   | { kind: 'success'; message: string }
+
+type PlatformCatalog =
+  | { status: 'loading' | 'error' }
+  | { status: 'ready'; options: Platform[] }
 
 type LibraryAddProps = {
   token: string
@@ -33,10 +41,42 @@ export function LibraryAdd({ token, onAdded, onSessionExpired }: LibraryAddProps
   const [newTitle, setNewTitle] = useState(false)
   const [sending, setSending] = useState(false)
   const [feedback, setFeedback] = useState<Feedback | null>(null)
+  const [platformCatalog, setPlatformCatalog] = useState<PlatformCatalog>({ status: 'loading' })
+  const [platformAttempt, setPlatformAttempt] = useState(0)
   const request = useRef<AbortController | null>(null)
   const fields = feedback?.kind === 'error' ? feedback.fields : undefined
+  const platforms = platformCatalog.status === 'ready' ? platformCatalog.options : []
 
   useEffect(() => () => request.current?.abort(), [])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    const { signal } = controller
+
+    async function loadPlatforms() {
+      try {
+        const response = await getPlatforms(token, signal)
+        if (signal.aborted) return
+        if (response.status === 401) {
+          onSessionExpired()
+          return
+        }
+        const options = platformListSchema.safeParse(response.ok ? await response.json() : null)
+        if (signal.aborted) return
+        setPlatformCatalog(options.success ? { status: 'ready', options: options.data } : { status: 'error' })
+      } catch {
+        if (!signal.aborted) setPlatformCatalog({ status: 'error' })
+      }
+    }
+
+    void loadPlatforms()
+    return () => controller.abort()
+  }, [token, platformAttempt, onSessionExpired])
+
+  function retryPlatforms() {
+    setPlatformCatalog({ status: 'loading' })
+    setPlatformAttempt((attempt) => attempt + 1)
+  }
 
   function selectGame(game: CatalogGame | null) {
     setSelectedGame(game)
@@ -50,7 +90,7 @@ export function LibraryAdd({ token, onAdded, onSessionExpired }: LibraryAddProps
 
   async function submitEntry(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (request.current) return
+    if (request.current || platforms.length === 0) return
 
     const form = event.currentTarget
     const result = libraryAddSchema.safeParse(Object.fromEntries(new FormData(form)))
@@ -63,7 +103,15 @@ export function LibraryAdd({ token, onAdded, onSessionExpired }: LibraryAddProps
       return
     }
 
-    const { title, platform, status } = result.data
+    const { title, platformId, status } = result.data
+    if (!platforms.some(({ id }) => id === platformId)) {
+      setFeedback({
+        kind: 'error',
+        message: 'Confira os campos indicados.',
+        fields: { platformId: ['Selecione uma plataforma do catálogo.'] },
+      })
+      return
+    }
     const controller = new AbortController()
     const { signal } = controller
     request.current = controller
@@ -103,7 +151,7 @@ export function LibraryAdd({ token, onAdded, onSessionExpired }: LibraryAddProps
         return
       }
 
-      const response = await addLibraryEntry({ gameId: game.id, platform, status }, token, signal)
+      const response = await addLibraryEntry({ gameId: game.id, platformId, status }, token, signal)
       if (signal.aborted) return
       if (response.status !== 201) {
         await reportFailure(response, libraryError)
@@ -157,19 +205,26 @@ export function LibraryAdd({ token, onAdded, onSessionExpired }: LibraryAddProps
               )}
               <div className="field">
                 <label htmlFor="library-platform">Plataforma</label>
-                <input
-                  id="library-platform" name="platform" list="library-platforms" required
-                  aria-invalid={fields?.platform?.[0] ? true : undefined}
-                  aria-describedby={fields?.platform?.[0] ? 'library-platform-error' : undefined}
-                />
-                <datalist id="library-platforms">
-                  <option value="PC" />
-                  <option value="STEAM" />
-                  <option value="SWITCH" />
-                  <option value="PLAYSTATION" />
-                  <option value="XBOX" />
-                </datalist>
-                {fields?.platform?.[0] && <p className="field-error" id="library-platform-error">{fields.platform[0]}</p>}
+                <select
+                  id="library-platform" name="platformId" defaultValue="" required
+                  disabled={platforms.length === 0}
+                  aria-invalid={fields?.platformId?.[0] ? true : undefined}
+                  aria-describedby={fields?.platformId?.[0] ? 'library-platform-error' : undefined}
+                >
+                  <option value="" disabled>Selecione uma plataforma</option>
+                  {platforms.map(({ id, name }) => <option key={id} value={id}>{platformLabel(name)}</option>)}
+                </select>
+                {fields?.platformId?.[0] && <p className="field-error" id="library-platform-error">{fields.platformId[0]}</p>}
+                {platformCatalog.status === 'loading' && <p className="catalog-feedback" role="status">Carregando plataformas…</p>}
+                {platformCatalog.status === 'error' && (
+                  <>
+                    <p className="field-error" role="alert">Não foi possível carregar as plataformas.</p>
+                    <button type="button" className="secondary" onClick={retryPlatforms}>Tentar novamente</button>
+                  </>
+                )}
+                {platformCatalog.status === 'ready' && platforms.length === 0 && (
+                  <p className="catalog-feedback" role="status">Nenhuma plataforma disponível no catálogo.</p>
+                )}
               </div>
               <div className="field">
                 <label htmlFor="library-status">Status</label>
@@ -185,7 +240,9 @@ export function LibraryAdd({ token, onAdded, onSessionExpired }: LibraryAddProps
                 {fields?.status?.[0] && <p className="field-error" id="library-status-error">{fields.status[0]}</p>}
               </div>
             </fieldset>
-            <button type="submit" disabled={sending}>{sending ? 'Adicionando…' : 'Adicionar jogo'}</button>
+            <button type="submit" disabled={sending || platforms.length === 0}>
+              {sending ? 'Adicionando…' : 'Adicionar jogo'}
+            </button>
           </form>
         ) : <p className="catalog-feedback">Selecione um jogo no catálogo.</p>}
         {feedback?.kind === 'error' && <p className="notice error" role="alert">{feedback.message}</p>}
