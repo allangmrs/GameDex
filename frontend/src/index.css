@@ -274,6 +274,27 @@ button:disabled {
   font-size: 1.125rem;
 }
 
+.catalog-search-body, .catalog-search-feedback {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.catalog-search-feedback {
+  justify-items: start;
+}
+
+.catalog-sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.catalog-sources button[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 .catalog-search-controls {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -332,6 +353,35 @@ button:disabled {
 .catalog-result:has(input:checked) {
   border-color: var(--accent);
   background: var(--bg);
+}
+
+.catalog-result-details {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.catalog-result-details > span {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.game-cover {
+  display: block;
+  flex: none;
+  width: 3.25rem;
+  aspect-ratio: 3 / 4;
+  border-radius: 0.25rem;
+  background: var(--bg);
+  object-fit: cover;
+}
+
+.game-cover-placeholder {
+  display: grid;
+  place-items: center;
+  padding: 0.25rem;
+  color: var(--muted);
+  font-size: 0.6875rem;
+  text-align: center;
 }
 
 .library-add-heading {

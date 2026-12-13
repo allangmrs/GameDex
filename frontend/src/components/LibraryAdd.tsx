@@ -5,12 +5,14 @@ import { catalogGameSchema, createCatalogGame } from '../api/catalog.ts'
 import type { CatalogGame } from '../api/catalog.ts'
 import { readApiError } from '../api/client.ts'
 import type { FieldErrors } from '../api/client.ts'
+import type { IgdbGame } from '../api/igdb.ts'
 import { addLibraryEntry, libraryStatusSchema } from '../api/library.ts'
 import { getPlatforms, platformListSchema } from '../api/platforms.ts'
 import type { Platform } from '../api/platforms.ts'
 import { platformLabel } from '../library/platform.ts'
 import { statusPresentation } from '../library/status.ts'
 import { CatalogSearch } from './CatalogSearch.tsx'
+import { IgdbSearch } from './IgdbSearch.tsx'
 
 const libraryAddSchema = z.object({
   title: z.string().trim().min(1, 'Informe o título do jogo.').optional(),
@@ -27,6 +29,8 @@ type PlatformCatalog =
   | { status: 'loading' | 'error' }
   | { status: 'ready'; options: Platform[] }
 
+type SearchSource = 'local' | 'igdb'
+
 type LibraryAddProps = {
   token: string
   onAdded: () => void
@@ -38,6 +42,8 @@ const libraryError = 'Não foi possível adicionar o jogo à biblioteca. Tente n
 
 export function LibraryAdd({ token, onAdded, onSessionExpired }: LibraryAddProps) {
   const [selectedGame, setSelectedGame] = useState<CatalogGame | null>(null)
+  const [selectedIgdbGame, setSelectedIgdbGame] = useState<IgdbGame | null>(null)
+  const [source, setSource] = useState<SearchSource>('local')
   const [newTitle, setNewTitle] = useState(false)
   const [sending, setSending] = useState(false)
   const [feedback, setFeedback] = useState<Feedback | null>(null)
@@ -80,6 +86,14 @@ export function LibraryAdd({ token, onAdded, onSessionExpired }: LibraryAddProps
 
   function selectGame(game: CatalogGame | null) {
     setSelectedGame(game)
+    setFeedback(null)
+  }
+
+  function changeSource(next: SearchSource) {
+    if (source === next) return
+    setSource(next)
+    setSelectedGame(null)
+    setSelectedIgdbGame(null)
     setFeedback(null)
   }
 
@@ -128,7 +142,7 @@ export function LibraryAdd({ token, onAdded, onSessionExpired }: LibraryAddProps
       if (!signal.aborted) setFeedback({ kind: 'error', ...error })
     }
 
-    let game = title === undefined ? selectedGame : null
+    let game = title === undefined && source === 'local' ? selectedGame : null
     try {
       if (title !== undefined) {
         const response = await createCatalogGame(title, token, signal)
@@ -143,6 +157,8 @@ export function LibraryAdd({ token, onAdded, onSessionExpired }: LibraryAddProps
 
         // Se a inclusão falhar, a próxima tentativa reaproveita o ID do catálogo.
         setSelectedGame(game)
+        setSelectedIgdbGame(null)
+        setSource('local')
         setNewTitle(false)
       }
 
@@ -173,15 +189,25 @@ export function LibraryAdd({ token, onAdded, onSessionExpired }: LibraryAddProps
 
   return (
     <>
-      <div hidden={newTitle}>
-        <CatalogSearch
-          token={token}
-          selectedGame={selectedGame}
-          disabled={sending}
-          onSelect={selectGame}
-          onSessionExpired={onSessionExpired}
-        />
-      </div>
+      {!newTitle && (
+        <section className="catalog-search" aria-labelledby="catalog-search-title">
+          <div className="catalog-sources" role="group" aria-label="Origem da busca">
+            <button type="button" className="secondary" aria-pressed={source === 'local'} disabled={sending} onClick={() => changeSource('local')}>
+              Catálogo local
+            </button>
+            <button type="button" className="secondary" aria-pressed={source === 'igdb'} disabled={sending} onClick={() => changeSource('igdb')}>
+              IGDB
+            </button>
+          </div>
+          {source === 'local' ? (
+            <CatalogSearch token={token} selectedGame={selectedGame} disabled={sending}
+              onSelect={selectGame} onSessionExpired={onSessionExpired} />
+          ) : (
+            <IgdbSearch token={token} selectedGame={selectedIgdbGame} disabled={sending}
+              onSelect={setSelectedIgdbGame} onSessionExpired={onSessionExpired} />
+          )}
+        </section>
+      )}
       <section className="library-add" aria-labelledby="library-add-title">
         <div className="library-add-heading">
           <h2 id="library-add-title">Adicionar à biblioteca</h2>
@@ -189,7 +215,7 @@ export function LibraryAdd({ token, onAdded, onSessionExpired }: LibraryAddProps
             {newTitle ? 'Voltar à busca' : 'Cadastrar novo título'}
           </button>
         </div>
-        {(newTitle || selectedGame) ? (
+        {(newTitle || (source === 'local' && selectedGame)) ? (
           <form className="library-add-form" onSubmit={submitEntry} noValidate aria-busy={sending}>
             <fieldset className="library-add-fields" aria-label="Dados da entrada" disabled={sending}>
               {newTitle && (
@@ -244,7 +270,9 @@ export function LibraryAdd({ token, onAdded, onSessionExpired }: LibraryAddProps
               {sending ? 'Adicionando…' : 'Adicionar jogo'}
             </button>
           </form>
-        ) : <p className="catalog-feedback">Selecione um jogo no catálogo.</p>}
+        ) : <p className="catalog-feedback">
+          {selectedIgdbGame ? 'A inclusão pela IGDB será habilitada na próxima etapa.' : 'Selecione um jogo no catálogo.'}
+        </p>}
         {feedback?.kind === 'error' && <p className="notice error" role="alert">{feedback.message}</p>}
         {feedback?.kind === 'success' && <p className="notice success" role="status">{feedback.message}</p>}
       </section>

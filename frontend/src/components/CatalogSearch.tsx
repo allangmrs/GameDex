@@ -1,27 +1,53 @@
 import { useEffect, useRef, useState } from 'react'
-import type { ChangeEvent, FormEvent } from 'react'
+import type { ChangeEvent, FormEvent, ReactNode } from 'react'
+import type { ZodType } from 'zod'
 import { catalogGamesSchema, catalogSearchSchema, searchCatalog } from '../api/catalog.ts'
 import type { CatalogGame } from '../api/catalog.ts'
 import { readApiError } from '../api/client.ts'
 
-type SearchState =
+type SearchState<Game> =
   | { status: 'idle' | 'loading' }
   | { status: 'invalid' | 'error'; message: string }
-  | { status: 'ready'; games: CatalogGame[] }
+  | { status: 'ready'; games: Game[] }
 
-type CatalogSearchProps = {
+type SearchProps<Game> = {
   token: string
-  selectedGame: CatalogGame | null
+  selectedGame: Game | null
   disabled: boolean
-  onSelect: (game: CatalogGame | null) => void
+  onSelect: (game: Game | null) => void
   onSessionExpired: () => void
 }
 
-const searchError = 'Não foi possível buscar jogos no catálogo. Tente novamente.'
+type GameSearchProps<Game> = SearchProps<Game> & {
+  heading: string
+  searchError: string
+  unavailableError?: string
+  searchGames: (term: string, token: string, signal: AbortSignal) => Promise<Response>
+  gamesSchema: ZodType<Game[]>
+  gameId: (game: Game) => number
+  renderResult: (game: Game) => ReactNode
+}
 
-export function CatalogSearch({ token, selectedGame, disabled, onSelect, onSessionExpired }: CatalogSearchProps) {
+export function CatalogSearch(props: SearchProps<CatalogGame>) {
+  return (
+    <GameSearch
+      {...props}
+      heading="Buscar no catálogo local"
+      searchError="Não foi possível buscar jogos no catálogo. Tente novamente."
+      searchGames={searchCatalog}
+      gamesSchema={catalogGamesSchema}
+      gameId={(game) => game.id}
+      renderResult={(game) => <span>{game.title}</span>}
+    />
+  )
+}
+
+export function GameSearch<Game extends { title: string }>({
+  token, selectedGame, disabled, onSelect, onSessionExpired, heading, searchError, unavailableError,
+  searchGames, gamesSchema, gameId, renderResult,
+}: GameSearchProps<Game>) {
   const [query, setQuery] = useState('')
-  const [search, setSearch] = useState<SearchState>({ status: 'idle' })
+  const [search, setSearch] = useState<SearchState<Game>>({ status: 'idle' })
   const activeRequest = useRef<AbortController | null>(null)
   const input = useRef<HTMLInputElement>(null)
 
@@ -34,8 +60,7 @@ export function CatalogSearch({ token, selectedGame, disabled, onSelect, onSessi
     setSearch({ status: 'idle' })
   }
 
-  async function submitSearch(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+  async function runSearch() {
     if (disabled || activeRequest.current) return
 
     const term = catalogSearchSchema.safeParse(query)
@@ -50,7 +75,7 @@ export function CatalogSearch({ token, selectedGame, disabled, onSelect, onSessi
     setSearch({ status: 'loading' })
 
     try {
-      const response = await searchCatalog(term.data, token, controller.signal)
+      const response = await searchGames(term.data, token, controller.signal)
       if (controller.signal.aborted) return
 
       if (response.status === 401) {
@@ -59,7 +84,8 @@ export function CatalogSearch({ token, selectedGame, disabled, onSelect, onSessi
       }
 
       if (!response.ok) {
-        const error = await readApiError(response, searchError)
+        const fallback = response.status === 503 ? unavailableError ?? searchError : searchError
+        const error = await readApiError(response, fallback)
         if (!controller.signal.aborted) {
           setSearch({ status: response.status === 400 ? 'invalid' : 'error', message: error.message })
         }
@@ -67,7 +93,7 @@ export function CatalogSearch({ token, selectedGame, disabled, onSelect, onSessi
       }
 
       const body: unknown = await response.json()
-      const result = catalogGamesSchema.safeParse(body)
+      const result = gamesSchema.safeParse(body)
       if (!controller.signal.aborted) {
         setSearch(result.success
           ? { status: 'ready', games: result.data }
@@ -80,14 +106,19 @@ export function CatalogSearch({ token, selectedGame, disabled, onSelect, onSessi
     }
   }
 
+  function submitSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    void runSearch()
+  }
+
   function clearSelection() {
     input.current?.focus()
     onSelect(null)
   }
 
   return (
-    <section className="catalog-search">
-      <h2 id="catalog-search-title">Buscar no catálogo</h2>
+    <div className="catalog-search-body">
+      <h2 id="catalog-search-title">{heading}</h2>
       <form className="field" role="search" aria-labelledby="catalog-search-title" onSubmit={submitSearch} noValidate>
         <label htmlFor="catalog-search-query">Título do jogo</label>
         <div className="catalog-search-controls">
@@ -119,26 +150,31 @@ export function CatalogSearch({ token, selectedGame, disabled, onSelect, onSessi
       )}
 
       {search.status === 'loading' && <p className="catalog-feedback" role="status">Buscando jogos…</p>}
-      {search.status === 'error' && <p className="notice error" role="alert">{search.message}</p>}
+      {search.status === 'error' && (
+        <div className="catalog-search-feedback">
+          <p className="notice error" role="alert">{search.message}</p>
+          <button type="button" className="secondary" disabled={disabled} onClick={runSearch}>Tentar novamente</button>
+        </div>
+      )}
       {search.status === 'ready' && (search.games.length > 0 ? (
         <fieldset className="catalog-results">
           <legend>
             {search.games.length === 1 ? '1 jogo encontrado' : `${search.games.length} jogos encontrados`}
           </legend>
           {search.games.map((game) => (
-            <label key={game.id} className="catalog-result">
+            <label key={gameId(game)} className="catalog-result">
               <input
                 type="radio"
                 name="catalog-game"
-                checked={selectedGame?.id === game.id}
+                checked={selectedGame !== null && gameId(selectedGame) === gameId(game)}
                 disabled={disabled}
                 onChange={() => onSelect(game)}
               />
-              <span>{game.title}</span>
+              {renderResult(game)}
             </label>
           ))}
         </fieldset>
       ) : <p className="catalog-feedback" role="status">Nenhum jogo encontrado.</p>)}
-    </section>
+    </div>
   )
 }
