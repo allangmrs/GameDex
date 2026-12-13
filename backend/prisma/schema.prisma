@@ -11,3 +11,49 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+model User {
+  id             Int            @id @default(autoincrement())
+  username       String         @unique
+  email          String         @unique
+  passwordHash   String
+  libraryEntries LibraryEntry[]
+}
+
+model Game {
+  id             Int            @id @default(autoincrement())
+  title          String
+  igdbId         Int?           @unique
+  coverUrl       String?
+  libraryEntries LibraryEntry[]
+}
+
+enum LibraryStatus {
+  NEVER_PLAYED
+  BACKLOG
+  PLAYING
+  COMPLETED
+  COMPLETED_100_PERCENT
+}
+
+model LibraryEntry {
+  id       Int           @id @default(autoincrement())
+  userId   Int
+  gameId   Int
+  platform String
+  status   LibraryStatus @default(NEVER_PLAYED)
+
+  user       User      @relation(fields: [userId], references: [id])
+  game       Game      @relation(fields: [gameId], references: [id])
+  chosenPlatform Platform? @relation(fields: [platformId], references: [id])
+  platformId Int?
+
+  @@unique([userId, gameId, platformId])
+}
+
+model Platform {
+  id             Int            @id @default(autoincrement())
+  name           String
+  igdbId         Int?           @unique
+  libraryEntries LibraryEntry[]
+}
