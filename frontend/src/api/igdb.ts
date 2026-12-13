@@ -2,10 +2,12 @@ import { z } from 'zod'
 import { getAuthenticated } from './client.ts'
 import { platformListSchema } from './platforms.ts'
 
+export const igdbCoverUrlSchema = z.url({ protocol: /^https$/ })
+
 export const igdbGameListSchema = z.array(z.object({
   igdbId: z.int().positive(),
   title: z.string().min(1),
-  coverUrl: z.url({ protocol: /^https$/ }).nullable(),
+  coverUrl: igdbCoverUrlSchema.nullable(),
   releaseYear: z.int().positive().nullish(),
   platforms: z.array(z.object({
     igdbId: z.int().positive(),

@@ -3,6 +3,7 @@ import type { IgdbGame } from '../api/igdb.ts'
 import { platformLabel } from '../library/platform.ts'
 import { GameSearch } from './CatalogSearch.tsx'
 import { GameCover } from './GameCover.tsx'
+import { IgdbAttribution } from './IgdbAttribution.tsx'
 
 type IgdbSearchProps = {
   token: string
@@ -28,10 +29,6 @@ function IgdbGameResult({ game }: { game: IgdbGame }) {
       </span>
     </>
   )
-}
-
-export function IgdbAttribution() {
-  return <p className="catalog-feedback">Dados de jogos fornecidos pela <a href="https://www.igdb.com/">IGDB</a>.</p>
 }
 
 export function IgdbSearch(props: IgdbSearchProps) {

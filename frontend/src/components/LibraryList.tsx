@@ -3,7 +3,10 @@ import type { FormEvent } from 'react'
 import { deleteLibraryEntry, libraryStatusSchema, updateLibraryEntryStatus } from '../api/library.ts'
 import type { LibraryEntry, LibraryStatus } from '../api/library.ts'
 import { readApiError } from '../api/client.ts'
+import { platformLabel } from '../library/platform.ts'
 import { statusPresentation } from '../library/status.ts'
+import { GameCover } from './GameCover.tsx'
+import { IgdbAttribution } from './IgdbAttribution.tsx'
 
 type LibraryEntryTitleProps = {
   id: string
@@ -71,6 +74,7 @@ function LibraryEntryCard({ entry, token, onSessionExpired, onStatusChanged, onR
   const cancelRemovalButton = useRef<HTMLButtonElement>(null)
   const statusSelect = useRef<HTMLSelectElement>(null)
   const currentStatus = statusPresentation[entry.status]
+  const platform = platformLabel(entry.chosenPlatform?.name ?? entry.platform)
   const titleId = `library-entry-title-${entry.id}`
   const platformId = `library-entry-platform-${entry.id}`
   const editorId = `library-status-editor-${entry.id}`
@@ -183,8 +187,11 @@ function LibraryEntryCard({ entry, token, onSessionExpired, onStatusChanged, onR
   return (
     <li className="library-entry">
       <div className="library-entry-game">
-        <LibraryEntryTitle id={titleId} title={entry.game.title} />
-        <p id={platformId} className="library-platform">{entry.platform}</p>
+        <GameCover url={entry.game.coverUrl} />
+        <div className="library-entry-details">
+          <LibraryEntryTitle id={titleId} title={entry.game.title} />
+          <p id={platformId} className="library-platform">{platform}</p>
+        </div>
       </div>
       <div className="library-entry-actions">
         <span className={`library-status ${currentStatus.className}`} aria-live="polite">{currentStatus.label}</span>
@@ -222,7 +229,7 @@ function LibraryEntryCard({ entry, token, onSessionExpired, onStatusChanged, onR
       {action === 'remove' && (
         <div id={confirmationId} className="library-entry-confirmation" role="group" aria-labelledby={`${confirmationId}-prompt`}>
           <p id={`${confirmationId}-prompt`}>
-            Remover <strong>{entry.game.title}</strong> da sua biblioteca em <strong>{entry.platform}</strong>?
+            Remover <strong>{entry.game.title}</strong> da sua biblioteca em <strong>{platform}</strong>?
           </p>
           <div className="library-entry-buttons">
             <button ref={cancelRemovalButton} type="button" className="secondary" onClick={closeAction} disabled={sending}>
@@ -241,8 +248,11 @@ function LibraryEntryCard({ entry, token, onSessionExpired, onStatusChanged, onR
 
 export function LibraryList({ entries, ...actions }: LibraryEntryActions & { entries: LibraryEntry[] }) {
   return (
-    <ul className="library-list" role="list" aria-labelledby="library-entries-title">
-      {entries.map((entry) => <LibraryEntryCard key={entry.id} entry={entry} {...actions} />)}
-    </ul>
+    <>
+      <ul className="library-list" role="list" aria-labelledby="library-entries-title">
+        {entries.map((entry) => <LibraryEntryCard key={entry.id} entry={entry} {...actions} />)}
+      </ul>
+      {entries.some(({ game }) => game.coverUrl) && <IgdbAttribution />}
+    </>
   )
 }

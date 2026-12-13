@@ -1,3 +1,3 @@
 export function platformLabel(name: string) {
-  return name === 'PC' ? 'Steam' : name
+  return name === 'PC' || name === 'STEAM' ? 'Steam' : name
 }

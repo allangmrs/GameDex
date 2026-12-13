@@ -61,6 +61,7 @@ Componha o preenchimento translúcido das tags sobre uma base sólida `--bg`, in
 - Mantenha os badges em uma linha com `white-space: nowrap` e proteja os controles de compressão. Em larguras menores, deixe metadados e ações ocuparem uma nova linha quando necessário.
 - Permita a quebra de textos que precisam aparecer na íntegra, como nomes de usuário em saudações e títulos na confirmação de remoção. Use `overflow-wrap: anywhere` para sequências longas sem espaços.
 - Para cada jogo na lista, mostre a plataforma junto do título. Na confirmação de remoção, mostre ambos por extenso para distinguir entradas do mesmo jogo em plataformas diferentes.
+- Use o nome de `chosenPlatform` quando disponível e o texto legado de `platform` quando a entrada ainda não tiver vínculo. Exiba `PC` e `STEAM` como **Steam**. Mostre a capa padrão quando a URL estiver ausente ou quando a imagem falhar.
 
 ## Implementação na Entrega 2
 
@@ -98,5 +99,6 @@ Ao atualizar o design, revise a seção correspondente e acrescente uma linha ao
 | 2026-12-11 | Cadastro na biblioteca com plataforma livre e escolha de status. Validar duplicidade, preservação do formulário e nova tentativa após criação do título no catálogo. |
 | 2026-12-11 | Alteração de status no card pelo ID da entrada. Conferir a atualização após `204` e a preservação do status em caso de falha. |
 | 2026-12-11 | Remoção no card com confirmação do título e da plataforma. Conferir que cancelar preserva a entrada e que remover uma plataforma preserva as demais. |
+| 2026-12-11 | Busca local e na IGDB com opções de plataforma por jogo. Conferir os resultados com e sem plataformas elegíveis e, após recarregar, a capa e o nome da plataforma nos cards. |
 
 Referências de design da especificação inicial · `performance-cheatsheet.md`, `ui-cheatsheet.md`, `emil-design-eng`, `remove-animations` e `break-ui`.
