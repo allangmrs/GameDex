@@ -4,6 +4,7 @@ import type { ZodType } from 'zod'
 import { catalogGamesSchema, catalogSearchSchema, searchCatalog } from '../api/catalog.ts'
 import type { CatalogGame } from '../api/catalog.ts'
 import { readApiError } from '../api/client.ts'
+import { IgdbAttribution } from './IgdbAttribution.tsx'
 
 type SearchState<Game> =
   | { status: 'idle' | 'loading' }
@@ -26,6 +27,7 @@ type GameSearchProps<Game> = SearchProps<Game> & {
   gamesSchema: ZodType<Game[]>
   gameId: (game: Game) => number
   renderResult: (game: Game) => ReactNode
+  isIgdbGame?: (game: Game) => boolean
 }
 
 export function CatalogSearch(props: SearchProps<CatalogGame>) {
@@ -37,6 +39,7 @@ export function CatalogSearch(props: SearchProps<CatalogGame>) {
       searchGames={searchCatalog}
       gamesSchema={catalogGamesSchema}
       gameId={(game) => game.id}
+      isIgdbGame={(game) => typeof game.igdbId === 'number'}
       renderResult={(game) => (
         <span className="catalog-result-details">
           <strong>{game.title}</strong>
@@ -50,12 +53,16 @@ export function CatalogSearch(props: SearchProps<CatalogGame>) {
 
 export function GameSearch<Game extends { title: string }>({
   token, selectedGame, disabled, onSelect, onSessionExpired, heading, searchError, unavailableError,
-  searchGames, gamesSchema, gameId, renderResult,
+  searchGames, gamesSchema, gameId, renderResult, isIgdbGame,
 }: GameSearchProps<Game>) {
   const [query, setQuery] = useState('')
   const [search, setSearch] = useState<SearchState<Game>>({ status: 'idle' })
   const activeRequest = useRef<AbortController | null>(null)
   const input = useRef<HTMLInputElement>(null)
+  const hasIgdbData = isIgdbGame && (
+    (selectedGame !== null && isIgdbGame(selectedGame)) ||
+    (search.status === 'ready' && search.games.some(isIgdbGame))
+  )
 
   useEffect(() => () => activeRequest.current?.abort(), [])
 
@@ -182,6 +189,7 @@ export function GameSearch<Game extends { title: string }>({
           ))}
         </fieldset>
       ) : <p className="catalog-feedback" role="status">Nenhum jogo encontrado.</p>)}
+      {hasIgdbData && <IgdbAttribution />}
     </div>
   )
 }
