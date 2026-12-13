@@ -7,7 +7,7 @@ import {
   listEntries,
   updateEntryStatus,
 } from "./controllers/libraryController.ts";
-import { createGame, searchExternalGames, searchGames } from "./controllers/gameController.ts";
+import { createGame, findGamesByExactTitle, getCatalogGame, searchExternalGames, searchGames } from "./controllers/gameController.ts";
 import { listPlatforms } from "./controllers/platformController.ts";
 
 const app = express();
@@ -32,6 +32,8 @@ app.delete("/library/:id", requireAuth, deleteEntry);
 app.post("/games", requireAuth, createGame);
 app.get("/games", requireAuth, searchGames);
 app.get("/games/igdb", requireAuth, searchExternalGames);
+app.get("/games/exact", requireAuth, findGamesByExactTitle);
+app.get("/games/:id", requireAuth, getCatalogGame);
 
 app.get("/platforms", requireAuth, listPlatforms);
 

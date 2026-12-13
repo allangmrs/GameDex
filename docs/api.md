@@ -151,6 +151,8 @@ Cadastra um jogo no catálogo. Envie `Authorization: Bearer <token>` e `Content-
 
 `title` é obrigatório e deve conter texto após a remoção dos espaços nas pontas.
 
+Antes de chamar esta rota no cadastro manual da interface, consulte `GET /games/exact` com o título final. Se houver correspondências, o usuário pode reutilizar um `gameId` ou confirmar a criação de outro jogo com o mesmo título. O catálogo permite homônimos e a verificação da interface ocorre em uma requisição separada da criação.
+
 ### Resposta - 201 Created
 
 ```json
@@ -194,6 +196,35 @@ Os IDs nos exemplos são ilustrativos. Dois registros podem ter o mesmo título.
 | `400 Bad Request` | O parâmetro `search` está ausente, é inválido ou fica fora do limite de 1 a 100 caracteres. |
 | `401 Unauthorized` | O token está ausente, é inválido ou expirou. |
 | `503 Service Unavailable` | A IGDB ficou indisponível ao consultar as plataformas dos jogos vinculados encontrados. |
+
+## GET /games/exact?title=Celeste
+
+Busca o título inteiro no catálogo compartilhado, incluindo registros manuais e vinculados. Envie `Authorization: Bearer <token>` e um único `title` com texto. A comparação ignora maiúsculas, minúsculas e espaços nas pontas. A consulta usa o PostgreSQL e retorna todas as correspondências em ordem de ID, sem chamar a IGDB.
+
+```json
+[
+  { "id": 2, "title": "Celeste", "igdbId": null },
+  { "id": 7, "title": "Celeste", "igdbId": 26226 }
+]
+```
+
+| Status | Quando ocorre |
+| --- | --- |
+| `200 OK` | A consulta retorna a lista de correspondências ou `[]`. |
+| `400 Bad Request` | `title` está ausente, vazio ou é inválido. |
+| `401 Unauthorized` | O token está ausente, é inválido ou expirou. |
+
+## GET /games/:id
+
+Carrega um jogo pelo ID local com `id`, `title`, `igdbId` e `eligiblePlatforms`, no mesmo formato de um resultado de `GET /games?search=...`. Envie `Authorization: Bearer <token>`. Use esta rota ao escolher reaproveitar um jogo vinculado encontrado pela busca exata. Para um jogo manual, o próprio `id` do resultado exato já pode ser usado como `gameId`, com uma plataforma de `GET /platforms`.
+
+| Status | Quando ocorre |
+| --- | --- |
+| `200 OK` | O jogo foi encontrado. |
+| `400 Bad Request` | O ID é inválido. |
+| `401 Unauthorized` | O token está ausente, é inválido ou expirou. |
+| `404 Not Found` | O jogo não existe no catálogo. |
+| `503 Service Unavailable` | A IGDB ficou indisponível ao consultar as plataformas de um jogo vinculado. |
 
 ## Entrega 3 — Integração com a IGDB
 

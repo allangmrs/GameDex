@@ -26,6 +26,18 @@ export function createGame(title: string) {
   });
 }
 
+type CatalogGame = { id: number; title: string; igdbId: number | null };
+const catalogGameFields = { id: true, title: true, igdbId: true } as const;
+
+export function findGamesByExactTitle(title: string) {
+  return prisma.$queryRaw<CatalogGame[]>`
+    SELECT "id", "title", "igdbId"
+    FROM "Game"
+    WHERE lower(btrim("title")) = lower(${title})
+    ORDER BY "id"
+  `;
+}
+
 export async function resolveIgdbGame(igdbId: number, platformIgdbId: number | null) {
   const result = await getIgdbGameById(igdbId);
   if (result.status !== "found") return result;
@@ -53,8 +65,21 @@ export async function searchGames(search: string) {
     },
     orderBy: [{ title: "asc" }, { id: "asc" }],
     take: 20,
-    select: { id: true, title: true, igdbId: true },
+    select: catalogGameFields,
   });
+  return withEligiblePlatforms(games);
+}
+
+export async function getCatalogGame(id: number) {
+  const game = await prisma.game.findUnique({ where: { id }, select: catalogGameFields });
+  if (!game) return { status: "not_found" } as const;
+
+  const games = await withEligiblePlatforms([game]);
+  if (games === null) return { status: "unavailable" } as const;
+  return { status: "found", game: games[0] } as const;
+}
+
+async function withEligiblePlatforms(games: CatalogGame[]) {
   const linkedIds = games.flatMap(({ igdbId }) => igdbId === null ? [] : [igdbId]);
   if (linkedIds.length === 0) {
     return games.map((game) => ({ ...game, eligiblePlatforms: null }));
