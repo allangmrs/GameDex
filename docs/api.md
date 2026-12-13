@@ -193,6 +193,7 @@ Os IDs nos exemplos são ilustrativos. Dois registros podem ter o mesmo título.
 | --- | --- |
 | `400 Bad Request` | O parâmetro `search` está ausente, é inválido ou fica fora do limite de 1 a 100 caracteres. |
 | `401 Unauthorized` | O token está ausente, é inválido ou expirou. |
+| `503 Service Unavailable` | A IGDB ficou indisponível ao consultar as plataformas dos jogos vinculados encontrados. |
 
 ## Entrega 3 — Integração com a IGDB
 

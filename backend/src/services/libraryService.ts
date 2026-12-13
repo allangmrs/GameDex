@@ -1,8 +1,10 @@
 import type { LibraryStatus } from "../generated/prisma/client.ts";
 import { prisma } from "../lib/prisma.ts";
+import { resolveIgdbGame } from "./gameService.ts";
 
 type AddEntryInput = {
-  gameId: number;
+  gameId?: number;
+  igdbId?: number;
   platformId: number;
   status?: LibraryStatus;
 };
@@ -14,24 +16,36 @@ const legacyPlatformByName = new Map([
 ]);
 
 export async function addEntry(userId: number, input: AddEntryInput) {
-  const game = await prisma.game.findUnique({
-    where: { id: input.gameId },
-    select: { id: true },
-  });
-
-  if (!game) return null;
-
   const platform = await prisma.platform.findUnique({
     where: { id: input.platformId },
-    select: { name: true },
+    select: { name: true, igdbId: true },
   });
 
   if (!platform) return "platform_not_found" as const;
 
+  let gameId = input.gameId;
+  let igdbId = input.igdbId;
+  if (gameId !== undefined) {
+    const game = await prisma.game.findUnique({
+      where: { id: gameId },
+      select: { igdbId: true },
+    });
+    if (!game) return "game_not_found" as const;
+    igdbId = game.igdbId ?? undefined;
+  }
+
+  if (igdbId !== undefined) {
+    const result = await resolveIgdbGame(igdbId, platform.igdbId);
+    if (result.status !== "found") return result.status;
+    gameId = result.gameId;
+  }
+
+  if (gameId === undefined) throw new Error("O ID local do jogo não foi resolvido.");
+
   return prisma.libraryEntry.create({
     data: {
       userId,
-      gameId: input.gameId,
+      gameId,
       platformId: input.platformId,
       platform: legacyPlatformByName.get(platform.name) ?? platform.name.toUpperCase(),
       status: input.status ?? "NEVER_PLAYED",

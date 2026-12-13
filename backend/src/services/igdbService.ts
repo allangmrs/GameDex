@@ -2,6 +2,7 @@ import { z } from "zod";
 
 const resultLimit = 20;
 const requestTimeout = 5000;
+const gameFields = "name, cover.image_id, first_release_date, platforms.name";
 const tokenSchema = z.object({
   access_token: z.string().min(1),
   expires_in: z.int().positive(),
@@ -11,6 +12,11 @@ const gamesSchema = z.array(
     id: z.int().positive().max(2_147_483_647),
     name: z.string().trim().min(1),
     cover: z.object({ image_id: z.string().regex(/^[a-z0-9]+$/i) }).nullish(),
+    first_release_date: z.int().nullish(),
+    platforms: z.array(z.object({
+      id: z.int().positive().max(2_147_483_647),
+      name: z.string().trim().min(1),
+    })).nullish(),
   }),
 );
 
@@ -69,6 +75,10 @@ async function queryIgdbGames(query: string) {
     return games.map((game) => ({
       igdbId: game.id,
       title: game.name,
+      releaseYear: game.first_release_date == null
+        ? null
+        : new Date(game.first_release_date * 1000).getUTCFullYear(),
+      platforms: (game.platforms ?? []).map(({ id, name }) => ({ igdbId: id, name })),
       coverUrl: game.cover
         ? `https://images.igdb.com/igdb/image/upload/t_cover_big/${game.cover.image_id}.jpg`
         : null,
@@ -81,10 +91,16 @@ async function queryIgdbGames(query: string) {
 export async function searchIgdbGames(search: string) {
   const searchLiteral = JSON.stringify(search);
   const games = await queryIgdbGames(
-    `search ${searchLiteral}; fields name, cover.image_id; limit ${resultLimit};`,
+    `search ${searchLiteral}; fields ${gameFields}; limit ${resultLimit};`,
   );
 
   return games === null ? null : games.slice(0, resultLimit);
+}
+
+export function getIgdbGamesByIds(ids: number[]) {
+  return queryIgdbGames(
+    `fields ${gameFields}; where id = (${ids.join(",")}); limit ${ids.length};`,
+  );
 }
 
 export async function getIgdbGameById(igdbId: number) {
@@ -93,7 +109,7 @@ export async function getIgdbGameById(igdbId: number) {
   }
 
   const games = await queryIgdbGames(
-    `fields name, cover.image_id; where id = ${igdbId}; limit 1;`,
+    `fields ${gameFields}; where id = ${igdbId}; limit 1;`,
   );
 
   if (games === null) return { status: "unavailable" } as const;

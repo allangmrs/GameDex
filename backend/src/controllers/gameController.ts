@@ -1,7 +1,6 @@
 import type { Request, Response } from "express";
 import { z } from "zod";
 import * as gameService from "../services/gameService.ts";
-import { searchIgdbGames } from "../services/igdbService.ts";
 
 const createGameSchema = z.object({
   title: z.string().trim().min(1),
@@ -30,6 +29,9 @@ export async function searchGames(req: Request, res: Response) {
   }
 
   const games = await gameService.searchGames(result.data);
+  if (games === null) {
+    return res.status(503).json({ mensagem: "Não foi possível consultar as plataformas na IGDB." });
+  }
   return res.status(200).json(games);
 }
 
@@ -41,7 +43,7 @@ export async function searchExternalGames(req: Request, res: Response) {
     });
   }
 
-  const games = await searchIgdbGames(result.data);
+  const games = await gameService.searchExternalGames(result.data);
   if (games === null) {
     return res.status(503).json({
       mensagem: "A busca na IGDB está indisponível. Tente novamente mais tarde.",
