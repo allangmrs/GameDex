@@ -7,6 +7,7 @@ import { readApiError } from '../api/client.ts'
 import type { FieldErrors } from '../api/client.ts'
 import type { IgdbGame } from '../api/igdb.ts'
 import { addLibraryEntry, libraryStatusSchema } from '../api/library.ts'
+import type { LibraryGameIdentifier } from '../api/library.ts'
 import { getPlatforms, platformListSchema } from '../api/platforms.ts'
 import type { Platform } from '../api/platforms.ts'
 import { platformLabel } from '../library/platform.ts'
@@ -31,6 +32,10 @@ type PlatformCatalog =
 
 type SearchSource = 'local' | 'igdb'
 
+type GameSelection =
+  | { source: 'local'; game: CatalogGame }
+  | { source: 'igdb'; game: IgdbGame }
+
 type LibraryAddProps = {
   token: string
   onAdded: () => void
@@ -39,19 +44,27 @@ type LibraryAddProps = {
 
 const catalogError = 'Não foi possível confirmar o cadastro do título. Busque no catálogo antes de tentar criá-lo de novo.'
 const libraryError = 'Não foi possível adicionar o jogo à biblioteca. Tente novamente.'
+const libraryErrorByStatus: Partial<Record<number, string>> = {
+  409: 'Este jogo já está na sua biblioteca nessa plataforma.',
+  422: 'A plataforma escolhida é incompatível com este jogo.',
+  503: 'A IGDB está indisponível. Tente novamente mais tarde.',
+}
 
 export function LibraryAdd({ token, onAdded, onSessionExpired }: LibraryAddProps) {
-  const [selectedGame, setSelectedGame] = useState<CatalogGame | null>(null)
-  const [selectedIgdbGame, setSelectedIgdbGame] = useState<IgdbGame | null>(null)
+  const [selection, setSelection] = useState<GameSelection | null>(null)
   const [source, setSource] = useState<SearchSource>('local')
   const [newTitle, setNewTitle] = useState(false)
   const [sending, setSending] = useState(false)
+  const [platformValue, setPlatformValue] = useState('')
   const [feedback, setFeedback] = useState<Feedback | null>(null)
   const [platformCatalog, setPlatformCatalog] = useState<PlatformCatalog>({ status: 'loading' })
   const [platformAttempt, setPlatformAttempt] = useState(0)
   const request = useRef<AbortController | null>(null)
   const fields = feedback?.kind === 'error' ? feedback.fields : undefined
-  const platforms = platformCatalog.status === 'ready' ? platformCatalog.options : []
+  const eligiblePlatforms = selection?.game.eligiblePlatforms
+  const usesPlatformCatalog = newTitle || eligiblePlatforms === null
+  const catalogPlatforms = platformCatalog.status === 'ready' ? platformCatalog.options : []
+  const platforms = usesPlatformCatalog ? catalogPlatforms : eligiblePlatforms ?? []
 
   useEffect(() => () => request.current?.abort(), [])
 
@@ -84,21 +97,21 @@ export function LibraryAdd({ token, onAdded, onSessionExpired }: LibraryAddProps
     setPlatformAttempt((attempt) => attempt + 1)
   }
 
-  function selectGame(game: CatalogGame | null) {
-    setSelectedGame(game)
+  function selectGame(next: GameSelection | null) {
+    setSelection(next)
+    setPlatformValue('')
     setFeedback(null)
   }
 
   function changeSource(next: SearchSource) {
     if (source === next) return
     setSource(next)
-    setSelectedGame(null)
-    setSelectedIgdbGame(null)
-    setFeedback(null)
+    selectGame(null)
   }
 
   function toggleNewTitle() {
     setNewTitle((current) => !current)
+    setPlatformValue('')
     setFeedback(null)
   }
 
@@ -139,10 +152,12 @@ export function LibraryAdd({ token, onAdded, onSessionExpired }: LibraryAddProps
       }
 
       const error = await readApiError(response, fallback)
-      if (!signal.aborted) setFeedback({ kind: 'error', ...error })
+      if (signal.aborted) return
+      if (response.status === 422 && !error.fields.platformId) error.fields.platformId = [error.message]
+      setFeedback({ kind: 'error', ...error })
     }
 
-    let game = title === undefined && source === 'local' ? selectedGame : null
+    let identifier: LibraryGameIdentifier | null = null
     try {
       if (title !== undefined) {
         const response = await createCatalogGame(title, token, signal)
@@ -152,34 +167,39 @@ export function LibraryAdd({ token, onAdded, onSessionExpired }: LibraryAddProps
           return
         }
 
-        game = catalogGameSchema.parse(await response.json())
+        const game = catalogGameSchema.parse(await response.json())
         if (signal.aborted) return
 
         // Se a inclusão falhar, a próxima tentativa reaproveita o ID do catálogo.
-        setSelectedGame(game)
-        setSelectedIgdbGame(null)
+        setSelection({ source: 'local', game: { ...game, igdbId: null, eligiblePlatforms: null } })
         setSource('local')
         setNewTitle(false)
+        identifier = { gameId: game.id }
+      } else if (selection) {
+        identifier = selection.source === 'local'
+          ? { gameId: selection.game.id }
+          : { igdbId: selection.game.igdbId }
       }
 
-      if (!game) {
-        setFeedback({ kind: 'error', message: 'Selecione um jogo no catálogo.' })
+      if (!identifier) {
+        setFeedback({ kind: 'error', message: 'Selecione um jogo para adicionar.' })
         return
       }
 
-      const response = await addLibraryEntry({ gameId: game.id, platformId, status }, token, signal)
+      const response = await addLibraryEntry({ ...identifier, platformId, status }, token, signal)
       if (signal.aborted) return
       if (response.status !== 201) {
-        await reportFailure(response, libraryError)
+        await reportFailure(response, libraryErrorByStatus[response.status] ?? libraryError)
         return
       }
 
       form.reset()
+      setPlatformValue('')
       setFeedback({ kind: 'success', message: 'Jogo adicionado à biblioteca.' })
       onAdded()
     } catch {
       if (!signal.aborted) {
-        setFeedback({ kind: 'error', message: game ? libraryError : catalogError })
+        setFeedback({ kind: 'error', message: identifier ? libraryError : catalogError })
       }
     } finally {
       request.current = null
@@ -200,11 +220,11 @@ export function LibraryAdd({ token, onAdded, onSessionExpired }: LibraryAddProps
             </button>
           </div>
           {source === 'local' ? (
-            <CatalogSearch token={token} selectedGame={selectedGame} disabled={sending}
-              onSelect={selectGame} onSessionExpired={onSessionExpired} />
+            <CatalogSearch token={token} selectedGame={selection?.source === 'local' ? selection.game : null} disabled={sending}
+              onSelect={(game) => selectGame(game && { source: 'local', game })} onSessionExpired={onSessionExpired} />
           ) : (
-            <IgdbSearch token={token} selectedGame={selectedIgdbGame} disabled={sending}
-              onSelect={setSelectedIgdbGame} onSessionExpired={onSessionExpired} />
+            <IgdbSearch token={token} selectedGame={selection?.source === 'igdb' ? selection.game : null} disabled={sending}
+              onSelect={(game) => selectGame(game && { source: 'igdb', game })} onSessionExpired={onSessionExpired} />
           )}
         </section>
       )}
@@ -215,7 +235,7 @@ export function LibraryAdd({ token, onAdded, onSessionExpired }: LibraryAddProps
             {newTitle ? 'Voltar à busca' : 'Cadastrar novo título'}
           </button>
         </div>
-        {(newTitle || (source === 'local' && selectedGame)) ? (
+        {(newTitle || selection) ? (
           <form className="library-add-form" onSubmit={submitEntry} noValidate aria-busy={sending}>
             <fieldset className="library-add-fields" aria-label="Dados da entrada" disabled={sending}>
               {newTitle && (
@@ -232,8 +252,9 @@ export function LibraryAdd({ token, onAdded, onSessionExpired }: LibraryAddProps
               <div className="field">
                 <label htmlFor="library-platform">Plataforma</label>
                 <select
-                  id="library-platform" name="platformId" defaultValue="" required
+                  id="library-platform" name="platformId" value={platformValue} required
                   disabled={platforms.length === 0}
+                  onChange={(event) => setPlatformValue(event.target.value)}
                   aria-invalid={fields?.platformId?.[0] ? true : undefined}
                   aria-describedby={fields?.platformId?.[0] ? 'library-platform-error' : undefined}
                 >
@@ -241,15 +262,23 @@ export function LibraryAdd({ token, onAdded, onSessionExpired }: LibraryAddProps
                   {platforms.map(({ id, name }) => <option key={id} value={id}>{platformLabel(name)}</option>)}
                 </select>
                 {fields?.platformId?.[0] && <p className="field-error" id="library-platform-error">{fields.platformId[0]}</p>}
-                {platformCatalog.status === 'loading' && <p className="catalog-feedback" role="status">Carregando plataformas…</p>}
-                {platformCatalog.status === 'error' && (
+                {usesPlatformCatalog && platformCatalog.status === 'loading' && (
+                  <p className="catalog-feedback" role="status">Carregando plataformas…</p>
+                )}
+                {usesPlatformCatalog && platformCatalog.status === 'error' && (
                   <>
                     <p className="field-error" role="alert">Não foi possível carregar as plataformas.</p>
                     <button type="button" className="secondary" onClick={retryPlatforms}>Tentar novamente</button>
                   </>
                 )}
-                {platformCatalog.status === 'ready' && platforms.length === 0 && (
+                {usesPlatformCatalog && platformCatalog.status === 'ready' && platforms.length === 0 && (
                   <p className="catalog-feedback" role="status">Nenhuma plataforma disponível no catálogo.</p>
+                )}
+                {!usesPlatformCatalog && eligiblePlatforms?.length === 0 && (
+                  <p className="catalog-feedback" role="status">Nenhuma plataforma elegível para este jogo.</p>
+                )}
+                {!usesPlatformCatalog && eligiblePlatforms === undefined && (
+                  <p className="catalog-feedback" role="status">A API ainda precisa informar as plataformas para este jogo.</p>
                 )}
               </div>
               <div className="field">
@@ -270,9 +299,7 @@ export function LibraryAdd({ token, onAdded, onSessionExpired }: LibraryAddProps
               {sending ? 'Adicionando…' : 'Adicionar jogo'}
             </button>
           </form>
-        ) : <p className="catalog-feedback">
-          {selectedIgdbGame ? 'A inclusão pela IGDB será habilitada na próxima etapa.' : 'Selecione um jogo no catálogo.'}
-        </p>}
+        ) : <p className="catalog-feedback">Selecione um jogo para adicionar.</p>}
         {feedback?.kind === 'error' && <p className="notice error" role="alert">{feedback.message}</p>}
         {feedback?.kind === 'success' && <p className="notice success" role="status">{feedback.message}</p>}
       </section>

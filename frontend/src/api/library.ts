@@ -25,8 +25,11 @@ export function getLibrary(token: string, signal: AbortSignal) {
   return getAuthenticated('/library', token, signal)
 }
 
-type AddLibraryEntryInput = {
-  gameId: number
+export type LibraryGameIdentifier =
+  | { gameId: number; igdbId?: never }
+  | { igdbId: number; gameId?: never }
+
+type AddLibraryEntryInput = LibraryGameIdentifier & {
   platformId: number
   status?: LibraryStatus
 }

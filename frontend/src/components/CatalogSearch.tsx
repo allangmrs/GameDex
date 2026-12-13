@@ -37,7 +37,13 @@ export function CatalogSearch(props: SearchProps<CatalogGame>) {
       searchGames={searchCatalog}
       gamesSchema={catalogGamesSchema}
       gameId={(game) => game.id}
-      renderResult={(game) => <span>{game.title}</span>}
+      renderResult={(game) => (
+        <span className="catalog-result-details">
+          <strong>{game.title}</strong>
+          {game.igdbId === null && <span>Cadastro manual</span>}
+          {typeof game.igdbId === 'number' && <span>Vinculado à IGDB</span>}
+        </span>
+      )}
     />
   )
 }
@@ -73,6 +79,7 @@ export function GameSearch<Game extends { title: string }>({
     const controller = new AbortController()
     activeRequest.current = controller
     setSearch({ status: 'loading' })
+    if (selectedGame) onSelect(null)
 
     try {
       const response = await searchGames(term.data, token, controller.signal)

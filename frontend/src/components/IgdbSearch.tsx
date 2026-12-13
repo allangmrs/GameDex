@@ -22,11 +22,9 @@ function IgdbGameResult({ game }: { game: IgdbGame }) {
       <span className="catalog-result-details">
         <strong>{game.title}{game.releaseYear && ` (${game.releaseYear})`}</strong>
         {platformNames && <span>Plataformas na IGDB: {platformNames}</span>}
-        <span>{eligibleNames
-          ? `Disponível no GameDex em ${eligibleNames}`
-          : game.eligiblePlatforms
-            ? 'Nenhuma plataforma disponível para adicionar este jogo.'
-            : 'As plataformas elegíveis ainda não foram informadas.'}</span>
+        {eligibleNames && <span>Disponível no GameDex em {eligibleNames}</span>}
+        {game.eligiblePlatforms?.length === 0 && <span>Nenhuma plataforma disponível para adicionar este jogo.</span>}
+        {!game.eligiblePlatforms && <span>As plataformas elegíveis ainda não foram informadas.</span>}
       </span>
     </>
   )
