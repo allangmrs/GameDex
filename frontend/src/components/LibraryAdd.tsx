@@ -26,9 +26,7 @@ const libraryAddSchema = z.object({
   status: libraryStatusSchema,
 })
 
-type Feedback =
-  | { kind: 'error'; message: string; fields?: FieldErrors }
-  | { kind: 'success'; message: string }
+type AddError = { message: string; fields?: FieldErrors }
 
 type PlatformCatalog =
   | { status: 'loading' | 'error' }
@@ -57,7 +55,7 @@ export function LibraryAdd({ token, onAdded, onSessionExpired }: LibraryAddProps
   const [sending, setSending] = useState(false)
   const [platformValue, setPlatformValue] = useState('')
   const [statusValue, setStatusValue] = useState('NEVER_PLAYED')
-  const [feedback, setFeedback] = useState<Feedback | null>(null)
+  const [feedback, setFeedback] = useState<AddError | null>(null)
   const [platformCatalog, setPlatformCatalog] = useState<PlatformCatalog>({ status: 'loading' })
   const [platformAttempt, setPlatformAttempt] = useState(0)
   const request = useRef<AbortController | null>(null)
@@ -65,7 +63,7 @@ export function LibraryAdd({ token, onAdded, onSessionExpired }: LibraryAddProps
   const titleInput = useRef<HTMLInputElement>(null)
   const searchHeading = useRef<HTMLHeadingElement>(null)
   const matchesHeading = useRef<HTMLHeadingElement>(null)
-  const fields = feedback?.kind === 'error' ? feedback.fields : undefined
+  const fields = feedback?.fields
   const isManual = draftTitle !== null
   const eligiblePlatforms = selection?.game.eligiblePlatforms
   const usesPlatformCatalog = isManual || eligiblePlatforms === null
@@ -141,7 +139,7 @@ export function LibraryAdd({ token, onAdded, onSessionExpired }: LibraryAddProps
     try {
       await action(signal)
     } catch {
-      if (!signal.aborted) setFeedback({ kind: 'error', message: fallback() })
+      if (!signal.aborted) setFeedback({ message: fallback() })
     } finally {
       request.current = null
       if (!signal.aborted) setSending(false)
@@ -156,7 +154,7 @@ export function LibraryAdd({ token, onAdded, onSessionExpired }: LibraryAddProps
     const error = await readApiError(response, fallback)
     if (signal.aborted) return
     if (response.status === 422 && !error.fields.platformId) error.fields.platformId = [error.message]
-    setFeedback({ kind: 'error', ...error })
+    setFeedback(error)
   }
 
   function selectExistingGame(match: ExactTitleGame) {
@@ -192,7 +190,6 @@ export function LibraryAdd({ token, onAdded, onSessionExpired }: LibraryAddProps
     const result = libraryAddSchema.safeParse(Object.fromEntries(new FormData(form.current)))
     if (!result.success) {
       setFeedback({
-        kind: 'error',
         message: 'Confira os campos indicados.',
         fields: z.flattenError(result.error).fieldErrors,
       })
@@ -202,7 +199,6 @@ export function LibraryAdd({ token, onAdded, onSessionExpired }: LibraryAddProps
     const { title, platformId, status } = result.data
     if (!platforms.some(({ id }) => id === platformId)) {
       setFeedback({
-        kind: 'error',
         message: 'Confira os campos indicados.',
         fields: { platformId: ['Selecione uma plataforma do catálogo.'] },
       })
@@ -244,7 +240,7 @@ export function LibraryAdd({ token, onAdded, onSessionExpired }: LibraryAddProps
           ? { gameId: selection.game.id }
           : { igdbId: selection.game.igdbId }
       } else {
-        setFeedback({ kind: 'error', message: 'Selecione um jogo para adicionar.' })
+        setFeedback({ message: 'Selecione um jogo para adicionar.' })
         return
       }
 
@@ -256,9 +252,6 @@ export function LibraryAdd({ token, onAdded, onSessionExpired }: LibraryAddProps
         return
       }
 
-      setPlatformValue('')
-      setStatusValue('NEVER_PLAYED')
-      setFeedback({ kind: 'success', message: 'Jogo adicionado à biblioteca.' })
       onAdded()
     }, () => failure)
   }
@@ -371,8 +364,7 @@ export function LibraryAdd({ token, onAdded, onSessionExpired }: LibraryAddProps
               </button>
             )}
           </form>
-          {feedback?.kind === 'error' && <p className="notice error" role="alert">{feedback.message}</p>}
-          {feedback?.kind === 'success' && <p className="notice success" role="status">{feedback.message}</p>}
+          {feedback && <p className="notice error" role="alert">{feedback.message}</p>}
         </section>
       )}
     </>

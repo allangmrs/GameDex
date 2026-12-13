@@ -5,6 +5,8 @@ import { clearSession, readSession } from '../auth/session.ts'
 import { LibraryAdd } from '../components/LibraryAdd.tsx'
 import { LibraryList } from '../components/LibraryList.tsx'
 import { entryPlatformLabel } from '../library/platform.ts'
+import { sortLibraryEntries } from '../library/sort.ts'
+import type { LibrarySortCriterion, LibrarySortDirection } from '../library/sort.ts'
 import { statusPresentation } from '../library/status.ts'
 import { navigate } from '../navigation.ts'
 
@@ -12,9 +14,14 @@ type LibraryState =
   | { status: 'loading' | 'error'; entries?: LibraryEntry[] }
   | { status: 'ready'; entries: LibraryEntry[] }
 
-type RemovalFeedback = { kind: 'success' | 'error'; message: string }
+type LibraryFeedback = { kind: 'added' | 'removed' | 'error'; message: string }
 
-const removalSuccessDuration = 5000
+const successDuration = 5000
+const directionLabels: Record<LibrarySortCriterion, Record<LibrarySortDirection, string>> = {
+  addition: { asc: 'Mais antigos primeiro', desc: 'Mais recentes primeiro' },
+  status: { asc: 'Crescente', desc: 'Decrescente' },
+  title: { asc: 'A → Z', desc: 'Z → A' },
+}
 
 function expireSession() {
   clearSession()
@@ -25,19 +32,23 @@ export function LibraryPage() {
   const [session] = useState(readSession)
   const [library, setLibrary] = useState<LibraryState>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
-  const [removalFeedback, setRemovalFeedback] = useState<RemovalFeedback | null>(null)
+  const [feedback, setFeedback] = useState<LibraryFeedback | null>(null)
   const [activeView, setActiveView] = useState<'library' | 'add'>('library')
   const [hasOpenedAdd, setHasOpenedAdd] = useState(false)
   const [titleFilter, setTitleFilter] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
   const [platformFilter, setPlatformFilter] = useState('')
+  const [sortCriterion, setSortCriterion] = useState<LibrarySortCriterion>('addition')
+  const [sortDirection, setSortDirection] = useState<LibrarySortDirection>('desc')
   const activeLoad = useRef<AbortController | null>(null)
   const entriesHeading = useRef<HTMLHeadingElement>(null)
   const titleInput = useRef<HTMLInputElement>(null)
   const titleTerm = titleFilter.trim().toLocaleLowerCase('pt-BR')
   const platformOptions = new Set(library.entries?.map(entryPlatformLabel))
   if (platformFilter) platformOptions.add(platformFilter)
-  const visibleIds = new Set(library.entries?.filter((entry) => (
+  const entries = library.entries ?? []
+  const sortedEntries = sortLibraryEntries(entries, sortCriterion, sortDirection)
+  const visibleIds = new Set(entries.filter((entry) => (
     entry.game.title.toLocaleLowerCase('pt-BR').includes(titleTerm) &&
     (!statusFilter || entry.status === statusFilter) &&
     (!platformFilter || entryPlatformLabel(entry) === platformFilter)
@@ -45,14 +56,15 @@ export function LibraryPage() {
   const hasFilters = Boolean(titleFilter || statusFilter || platformFilter)
 
   useEffect(() => {
-    if (removalFeedback?.kind !== 'success') return
+    if (!feedback || feedback.kind === 'error') return
+    if (feedback.kind === 'added') entriesHeading.current?.focus()
 
     const timer = window.setTimeout(() => {
-      setRemovalFeedback((current) => current === removalFeedback ? null : current)
-    }, removalSuccessDuration)
+      setFeedback((current) => current === feedback ? null : current)
+    }, successDuration)
 
     return () => window.clearTimeout(timer)
-  }, [removalFeedback])
+  }, [feedback])
 
   useEffect(() => {
     if (!session) {
@@ -106,6 +118,13 @@ export function LibraryPage() {
     setAttempt((previous) => previous + 1)
   }
 
+  function handleAdded() {
+    setHasOpenedAdd(false)
+    setActiveView('library')
+    setFeedback({ kind: 'added', message: 'Jogo adicionado à biblioteca.' })
+    refreshLibrary()
+  }
+
   function updateEntries(update: (entries: LibraryEntry[]) => LibraryEntry[]) {
     setLibrary((current) => {
       if (!current.entries) return current
@@ -130,12 +149,12 @@ export function LibraryPage() {
 
   function removeEntry(id: number) {
     updateEntries((entries) => entries.filter((entry) => entry.id !== id))
-    setRemovalFeedback({ kind: 'success', message: 'Entrada removida da biblioteca.' })
+    setFeedback({ kind: 'removed', message: 'Entrada removida da biblioteca.' })
     entriesHeading.current?.focus()
   }
 
   function reconcileMissingEntry(message: string) {
-    setRemovalFeedback({ kind: 'error', message })
+    setFeedback({ kind: 'error', message })
     refreshLibrary()
     entriesHeading.current?.focus()
   }
@@ -162,13 +181,18 @@ export function LibraryPage() {
       </div>
       <div id="library-add-view" hidden={activeView !== 'add'}>
         {hasOpenedAdd && (
-          <LibraryAdd token={session.token} onAdded={refreshLibrary} onSessionExpired={expireSession} />
+          <LibraryAdd token={session.token} onAdded={handleAdded} onSessionExpired={expireSession} />
         )}
       </div>
       <div id="library-view" className="library-content" hidden={activeView !== 'library'}>
-        {library.entries && <h2 id="library-entries-title" ref={entriesHeading} tabIndex={-1}>Jogos da biblioteca</h2>}
+        <h2 id="library-entries-title" ref={entriesHeading} tabIndex={-1}>Jogos da biblioteca</h2>
+        {feedback && (
+          <p className={`notice ${feedback.kind === 'error' ? 'error' : 'success'}`} role={feedback.kind === 'error' ? 'alert' : 'status'}>
+            {feedback.message}
+          </p>
+        )}
         {library.entries && (library.entries.length > 0 || hasFilters) && (
-          <div className="library-filters" role="search" aria-label="Filtrar jogos da biblioteca">
+          <div className="library-controls" role="search" aria-label="Filtrar jogos da biblioteca">
             <div className="field">
               <label htmlFor="library-title-filter">Buscar por título</label>
               <input ref={titleInput} id="library-title-filter" type="search" value={titleFilter}
@@ -195,10 +219,26 @@ export function LibraryPage() {
             {hasFilters && <button type="button" className="secondary" onClick={clearFilters}>Limpar filtros</button>}
           </div>
         )}
-        {removalFeedback && (
-          <p className={`notice ${removalFeedback.kind}`} role={removalFeedback.kind === 'error' ? 'alert' : 'status'}>
-            {removalFeedback.message}
-          </p>
+        {entries.length > 0 && (
+          <div className="library-controls" role="group" aria-label="Ordenar jogos da biblioteca">
+            <div className="field">
+              <label htmlFor="library-sort-criterion">Ordenar por</label>
+              <select id="library-sort-criterion" value={sortCriterion}
+                onChange={(event) => setSortCriterion(event.target.value as LibrarySortCriterion)}>
+                <option value="addition">Ordem de adição</option>
+                <option value="status">Status</option>
+                <option value="title">Título</option>
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="library-sort-direction">Ordem</label>
+              <select id="library-sort-direction" value={sortDirection}
+                onChange={(event) => setSortDirection(event.target.value as LibrarySortDirection)}>
+                <option value="asc">{directionLabels[sortCriterion].asc}</option>
+                <option value="desc">{directionLabels[sortCriterion].desc}</option>
+              </select>
+            </div>
+          </div>
         )}
         {library.status === 'loading' && (
           <p className="library-feedback" role="status">
@@ -215,9 +255,9 @@ export function LibraryPage() {
             </div>
           </>
         )}
-        {library.entries && library.entries.length > 0 && (
+        {entries.length > 0 && (
           <LibraryList
-            entries={library.entries}
+            entries={sortedEntries}
             visibleIds={visibleIds}
             token={session.token}
             onSessionExpired={expireSession}
