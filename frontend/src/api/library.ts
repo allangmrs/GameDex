@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { deleteAuthenticated, getAuthenticated, patchJson, postJson } from './client.ts'
+import { igdbCoverUrlSchema } from './igdb.ts'
 
 export const libraryStatusSchema = z.enum([
   'NEVER_PLAYED',
@@ -13,8 +14,13 @@ const libraryEntrySchema = z.object({
   id: z.int().positive(),
   gameId: z.int().positive(),
   platform: z.string().min(1),
+  platformId: z.int().positive().nullish(),
+  chosenPlatform: z.object({ name: z.string().min(1) }).nullish(),
   status: libraryStatusSchema,
-  game: z.object({ title: z.string().min(1) }),
+  game: z.object({
+    title: z.string().min(1),
+    coverUrl: igdbCoverUrlSchema.nullish().catch(null),
+  }),
 })
 
 export const libraryListSchema = z.array(libraryEntrySchema)
@@ -25,9 +31,12 @@ export function getLibrary(token: string, signal: AbortSignal) {
   return getAuthenticated('/library', token, signal)
 }
 
-type AddLibraryEntryInput = {
-  gameId: number
-  platform: string
+export type LibraryGameIdentifier =
+  | { gameId: number; igdbId?: never }
+  | { igdbId: number; gameId?: never }
+
+type AddLibraryEntryInput = LibraryGameIdentifier & {
+  platformId: number
   status?: LibraryStatus
 }
 

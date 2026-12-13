@@ -43,8 +43,10 @@ Exemplo de resposta `400`:
 Envie `Content-Type: application/json` e o corpo:
 
 ```json
-{ "mensagem": "Usuário ou senha inválidos." }
+{ "username": "user", "password": "abcd1234" }
 ```
+
+Credenciais válidas retornam `200 OK` com `{ user, token }`. Campos inválidos retornam `400`. Se as credenciais falharem, a API retorna `401` com `{"mensagem":"Usuário ou senha inválidos."}`.
 
 ## POST /library
 
@@ -151,6 +153,8 @@ Cadastra um jogo no catálogo. Envie `Authorization: Bearer <token>` e `Content-
 
 `title` é obrigatório e deve conter texto após a remoção dos espaços nas pontas.
 
+Antes de chamar esta rota no cadastro manual da interface, consulte `GET /games/exact` com o título final. Se houver correspondências, o usuário pode reutilizar um `gameId` ou confirmar a criação de outro jogo com o mesmo título. O catálogo permite homônimos e a verificação da interface ocorre em uma requisição separada da criação.
+
 ### Resposta - 201 Created
 
 ```json
@@ -170,7 +174,7 @@ Busca jogos do catálogo por parte do título, sem distinguir maiúsculas de min
 
 A resposta é `200 OK` com até 20 jogos ordenados por título, com desempate pelo ID local. Se nenhum jogo corresponder, retorna `[]`. A consulta lê o catálogo compartilhado no PostgreSQL, inclusive jogos já importados. A busca externa é uma ação separada.
 
-Em `develop`, cada resultado contém `id` e `title`. O contrato da Entrega 3 acrescenta `igdbId` e `eligiblePlatforms` para que o frontend saiba quais opções oferecer ao selecionar o jogo.
+Na Entrega 3, cada resultado contém `id`, `title`, `igdbId` e `eligiblePlatforms` para que o frontend saiba quais opções oferecer ao selecionar o jogo.
 
 ```json
 [
@@ -195,9 +199,38 @@ Os IDs nos exemplos são ilustrativos. Dois registros podem ter o mesmo título.
 | `401 Unauthorized` | O token está ausente, é inválido ou expirou. |
 | `503 Service Unavailable` | A IGDB ficou indisponível ao consultar as plataformas dos jogos vinculados encontrados. |
 
+## GET /games/exact?title=Celeste
+
+Busca o título inteiro no catálogo compartilhado, incluindo registros manuais e vinculados. Envie `Authorization: Bearer <token>` e um único `title` com texto. A comparação ignora maiúsculas, minúsculas e espaços nas pontas. A consulta usa o PostgreSQL e retorna todas as correspondências em ordem de ID, sem chamar a IGDB.
+
+```json
+[
+  { "id": 2, "title": "Celeste", "igdbId": null },
+  { "id": 7, "title": "Celeste", "igdbId": 26226 }
+]
+```
+
+| Status | Quando ocorre |
+| --- | --- |
+| `200 OK` | A consulta retorna a lista de correspondências ou `[]`. |
+| `400 Bad Request` | `title` está ausente, vazio ou é inválido. |
+| `401 Unauthorized` | O token está ausente, é inválido ou expirou. |
+
+## GET /games/:id
+
+Carrega um jogo pelo ID local com `id`, `title`, `igdbId` e `eligiblePlatforms`, no mesmo formato de um resultado de `GET /games?search=...`. Envie `Authorization: Bearer <token>`. Use esta rota ao escolher reaproveitar um jogo vinculado encontrado pela busca exata. Para um jogo manual, o próprio `id` do resultado exato já pode ser usado como `gameId`, com uma plataforma de `GET /platforms`.
+
+| Status | Quando ocorre |
+| --- | --- |
+| `200 OK` | O jogo foi encontrado. |
+| `400 Bad Request` | O ID é inválido. |
+| `401 Unauthorized` | O token está ausente, é inválido ou expirou. |
+| `404 Not Found` | O jogo não existe no catálogo. |
+| `503 Service Unavailable` | A IGDB ficou indisponível ao consultar as plataformas de um jogo vinculado. |
+
 ## Entrega 3 — Integração com a IGDB
 
-Todas as rotas desta seção exigem `Authorization: Bearer <token>`. Na base da etapa 0 (`4714cd2`), já existem a busca externa com título e capa, o catálogo de plataformas e a inclusão por `gameId` ou `igdbId`. O retorno ampliado das duas buscas, a validação de elegibilidade e a migração da chave de unicidade são o contrato a implementar.
+Todas as rotas desta seção exigem `Authorization: Bearer <token>`. A busca retorna metadados e plataformas elegíveis. A inclusão valida a plataforma selecionada e a biblioteca usa a chave única composta por usuário, jogo e plataforma.
 
 ### GET /platforms
 
@@ -231,7 +264,7 @@ Exemplo ilustrativo de `200 OK` no contrato acordado:
       { "igdbId": 130, "name": "Nintendo Switch" },
       { "igdbId": 48, "name": "PlayStation 4" }
     ],
-    "eligiblePlatforms": [{ "id": 1, "name": "PC" }, { "id": 2, "name": "Nintendo Switch" }]
+    "eligiblePlatforms": [{ "id": 2, "name": "Nintendo Switch" }, { "id": 1, "name": "PC" }, { "id": 4, "name": "PlayStation 4" }]
   }
 ]
 ```
@@ -290,7 +323,7 @@ Exemplo de erro de identificador:
 }
 ```
 
-No PostgreSQL, `Game.igdbId` é opcional e único. Na biblioteca, a chave de unicidade acordada é `(userId, gameId, platformId)`. A base da etapa 0 ainda usa `(userId, gameId, platform)`, com o código textual legado. A migração deve reconciliar códigos antigos e eventuais duplicatas antes de trocar a restrição, preservando o acesso às entradas antigas. Enquanto houver entradas com `platformId: null`, a listagem usa o texto legado para exibição. Novas inclusões sempre exigem o ID local da plataforma.
+No PostgreSQL, `Game.igdbId` é opcional e único. Na biblioteca, a chave de unicidade é `(userId, gameId, platformId)`. A migration converte códigos legados antes de criar o índice único. Bases antigas com entradas que convergem para o mesmo trio, como `PC` e `STEAM` do mesmo usuário e jogo, exigem reconciliação prévia para preservar o progresso e permitir a criação do índice. Enquanto houver entradas com `platformId: null`, a listagem usa o texto legado para exibição. Novas inclusões sempre exigem o ID local da plataforma.
 
 ### GET /library com capas da IGDB
 
